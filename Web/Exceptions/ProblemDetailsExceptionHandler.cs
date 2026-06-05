@@ -20,10 +20,10 @@ public class ProblemDetailsExceptionHandler : IExceptionHandler
     {
         var (statusCode, title) = exception switch
         {
-            StudentNotFoundException => (StatusCodes.Status404NotFound, "Student nie znaleziony"),
-            LecturerNotFoundException => (StatusCodes.Status404NotFound, "Wykładowca nie znaleziony"),
-            CourseNotFoundException => (StatusCodes.Status404NotFound, "Przedmiot nie znaleziony"),
-            AcademicYearNotFoundException => (StatusCodes.Status404NotFound, "Rok akademicki nie znaleziony"),
+            StudentNotFoundException     => (StatusCodes.Status404NotFound,  "Student nie znaleziony"),
+            LecturerNotFoundException    => (StatusCodes.Status400BadRequest, "Wykładowca nie znaleziony"),
+            CourseNotFoundException      => (StatusCodes.Status400BadRequest, "Przedmiot nie znaleziony"),
+            AcademicYearNotFoundException => (StatusCodes.Status400BadRequest, "Rok akademicki nie znaleziony"),
             _ => (StatusCodes.Status500InternalServerError, "Błąd serwera")
         };
 

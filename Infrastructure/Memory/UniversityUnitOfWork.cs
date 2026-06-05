@@ -11,4 +11,9 @@ public class UniversityUnitOfWork : IUniversityUnitOfWork
     public ICourseRepository Courses { get; } = new MemoryCourseRepository();
     public IAcademicYearRepository AcademicYears { get; } = new MemoryAcademicYearRepository();
     public IDegreeProgramRepository DegreePrograms { get; } = new MemoryDegreeProgramRepository();
+
+    public Task<int> SaveChangesAsync() => Task.FromResult(0);
+    public Task BeginTransactionAsync() => Task.CompletedTask;
+    public Task CommitTransactionAsync() => Task.CompletedTask;
+    public Task RollbackTransactionAsync() => Task.CompletedTask;
 }

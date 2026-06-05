@@ -7,4 +7,5 @@ public interface IUniversityUnitOfWork
     IGradeRepository Grades { get; }
     ICourseRepository Courses { get; }
     IAcademicYearRepository AcademicYears { get; }
+    IDegreeProgramRepository DegreePrograms { get; }
 }

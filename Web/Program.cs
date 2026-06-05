@@ -49,6 +49,16 @@ if (app.Environment.IsDevelopment())
 
 app.MapRazorPages();
 app.MapControllers();
+
+app.MapGet("/api/debug", async (IUniversityUnitOfWork uow) =>
+{
+    var courses       = await uow.Courses.FindAllAsync();
+    var lecturers     = await uow.Lecturers.FindAllAsync();
+    var years         = await uow.AcademicYears.FindAllAsync();
+    var degreePrograms = await uow.DegreePrograms.FindAllAsync();
+    return Results.Ok(new { courses, lecturers, years, degreePrograms });
+});
+
 app.Seed();
 app.SeedUniversity();
 app.Run();

@@ -1,0 +1,106 @@
+@baseUrl = http://localhost:5058
+
+### Pobierz wszystkich studentów (strona 1, rozmiar 10)
+GET {{baseUrl}}/api/students?page=1&size=10
+
+###
+
+### Pobierz wszystkich studentów (strona 2)
+GET {{baseUrl}}/api/students?page=2&size=3
+
+###
+
+### Pobierz studenta po ID (uzupełnij id po uruchomieniu GET /api/students)
+# GET {{baseUrl}}/api/students/{id}
+
+###
+
+### Dodaj nowego studenta
+POST {{baseUrl}}/api/students
+Content-Type: application/json
+
+{
+  "firstName": "Jakub",
+  "lastName": "Nowicki",
+  "email": "j.nowicki@student.wsei.edu.pl",
+  "pesel": "05110912345",
+  "programCode": "INF",
+  "yearOfStudy": 1,
+  "status": 0
+}
+
+###
+
+### Dodaj studenta z błędnymi danymi (walidacja - powinien zwrócić 400)
+POST {{baseUrl}}/api/students
+Content-Type: application/json
+
+{
+  "firstName": "",
+  "lastName": "X",
+  "email": "to-nie-jest-email",
+  "pesel": "123",
+  "programCode": "",
+  "yearOfStudy": 9,
+  "status": 0
+}
+
+###
+
+### Aktualizuj studenta (uzupełnij {id})
+# PUT {{baseUrl}}/api/students/{id}
+# Content-Type: application/json
+#
+# {
+#   "firstName": "Jakub",
+#   "lastName": "Nowicki",
+#   "email": "j.nowicki@student.wsei.edu.pl",
+#   "programCode": "ZIF",
+#   "yearOfStudy": 2,
+#   "status": 0
+# }
+
+###
+
+### Usuń studenta (uzupełnij {id})
+# DELETE {{baseUrl}}/api/students/{id}
+
+###
+
+### Pobierz oceny studenta (uzupełnij {studentId})
+# GET {{baseUrl}}/api/students/{studentId}/grades
+
+###
+
+### Dodaj ocenę studentowi (uzupełnij studentId, courseId, lecturerId, academicYearId z GET /api/debug)
+# POST {{baseUrl}}/api/students/{studentId}/grades
+# Content-Type: application/json
+#
+# {
+#   "courseId": "...",
+#   "lecturerId": "...",
+#   "academicYearId": "...",
+#   "value": 40,
+#   "type": 0,
+#   "issueDate": "2025-06-01"
+# }
+
+###
+
+### Dodaj ocenę z nieprawidłową wartością (walidacja - powinien zwrócić 400)
+# POST {{baseUrl}}/api/students/{studentId}/grades
+# Content-Type: application/json
+#
+# {
+#   "courseId": "00000000-0000-0000-0000-000000000001",
+#   "lecturerId": "00000000-0000-0000-0000-000000000001",
+#   "academicYearId": "00000000-0000-0000-0000-000000000001",
+#   "value": 37,
+#   "type": 0,
+#   "issueDate": "2025-01-01"
+# }
+
+###
+
+### Debug - pobierz wszystkie dane pomocnicze (kursy, wykładowcy, lata, kierunki)
+GET {{baseUrl}}/api/debug

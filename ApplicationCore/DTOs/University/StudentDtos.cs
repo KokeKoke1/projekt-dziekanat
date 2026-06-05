@@ -21,7 +21,8 @@ public record StudentDetailDto(
     string ProgramCode,
     int YearOfStudy,
     StudentStatus Status,
-    List<GradeSummaryDto> Grades
+    List<GradeSummaryDto> Grades,
+    string? CreatedByUserId = null
 );
 
 public record StudentCreateDto(

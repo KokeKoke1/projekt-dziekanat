@@ -10,4 +10,5 @@ public class Grade : EntityBase
     public GradeValue Value { get; set; }
     public GradeType Type { get; set; }
     public DateOnly IssueDate { get; set; }
+    public string? CreatedByUserId { get; set; }
 }

@@ -1,5 +1,7 @@
 namespace ApplicationCore.Models.University;
 
+/// Wartosc oceny w skali WSEI. Liczba to ocena razy 10, dzieki czemu
+/// polowkowe oceny (3.5, 4.5) mieszcza sie w enumie calkowitoliczbowym.
 public enum GradeValue
 {
     Grade20 = 20,
@@ -23,4 +25,28 @@ public enum StudentStatus
     Suspended,
     Graduated,
     Expelled
+}
+
+/// Stopien studiow (kierunku).
+public enum DegreeType
+{
+    Bachelor,   // licencjat
+    Engineer,   // inzynier
+    Master,     // magister
+    Doctoral    // doktorat
+}
+
+/// Forma zaliczenia przedmiotu.
+public enum CompletionType
+{
+    Exam,             // egzamin
+    Credit,           // zaliczenie
+    CreditWithGrade,  // zaliczenie z ocena
+    Project           // projekt
+}
+
+public enum Semester
+{
+    Winter,
+    Summer
 }

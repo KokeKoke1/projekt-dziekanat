@@ -1,5 +1,7 @@
 using ApplicationCore.DTOs.University;
+using ApplicationCore.Events;
 using ApplicationCore.Exceptions;
+using ApplicationCore.Interfaces.Messaging;
 using ApplicationCore.Interfaces.University;
 using ApplicationCore.Models.University;
 
@@ -8,8 +10,13 @@ namespace ApplicationCore.Services;
 public class StudentService : IStudentService
 {
     private readonly IUniversityUnitOfWork _uow;
+    private readonly IGradeEventPublisher _events;
 
-    public StudentService(IUniversityUnitOfWork uow) => _uow = uow;
+    public StudentService(IUniversityUnitOfWork uow, IGradeEventPublisher events)
+    {
+        _uow = uow;
+        _events = events;
+    }
 
     public async Task<PagedResultDto<StudentSummaryDto>> GetPagedAsync(int page, int pageSize)
     {
@@ -84,7 +91,7 @@ public class StudentService : IStudentService
 
     public async Task<GradeSummaryDto> AddGradeAsync(Guid studentId, GradeCreateDto dto, string? userId = null)
     {
-        _ = await _uow.Students.FindByIdAsync(studentId)
+        var student = await _uow.Students.FindByIdAsync(studentId)
             ?? throw new StudentNotFoundException(studentId);
         var course = await _uow.Courses.FindByIdAsync(dto.CourseId)
             ?? throw new CourseNotFoundException(dto.CourseId);
@@ -107,6 +114,14 @@ public class StudentService : IStudentService
 
         _uow.Grades.Add(grade);
         await _uow.SaveChangesAsync();
+
+        // Powiadomienie po zatwierdzeniu zapisu - ocena jest juz trwala,
+        // wiec ewentualna awaria brokera nie moze jej wycofac.
+        await _events.PublishAsync(new GradeIssuedEvent(
+            grade.Id, student.Id, student.FullName,
+            course.Id, course.Name, lecturer.Id, lecturer.FullName,
+            year.ToString(), grade.Value, grade.Type, grade.IssueDate,
+            DateTime.UtcNow));
 
         return new GradeSummaryDto(
             grade.Id, course.Id, course.Name, lecturer.Id, lecturer.FullName,

@@ -32,4 +32,13 @@ public class AuthController : ControllerBase
         var token = await _authService.RefreshAsync(dto);
         return Ok(token);
     }
+
+    /// Wylogowanie - uniewaznia refresh token (Lab 7).
+    [HttpPost("revoke")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Revoke([FromBody] RefreshTokenDto dto)
+    {
+        await _authService.RevokeAsync(dto);
+        return NoContent();
+    }
 }

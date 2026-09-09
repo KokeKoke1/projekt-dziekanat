@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using ApplicationCore.Auth;
 using ApplicationCore.DTOs.Auth;
 using ApplicationCore.Interfaces.Auth;
 using Infrastructure.EF;
@@ -43,10 +44,10 @@ public class AuthService : IAuthService
         if (!result.Succeeded)
             throw new InvalidOperationException(string.Join(", ", result.Errors.Select(e => e.Description)));
 
-        if (!await _roleManager.RoleExistsAsync("User"))
-            await _roleManager.CreateAsync(new IdentityRole("User"));
+        if (!await _roleManager.RoleExistsAsync(AppRoles.User))
+            await _roleManager.CreateAsync(new IdentityRole(AppRoles.User));
 
-        await _userManager.AddToRoleAsync(user, "User");
+        await _userManager.AddToRoleAsync(user, AppRoles.User);
         return await GenerateTokensAsync(user);
     }
 
@@ -77,6 +78,16 @@ public class AuthService : IAuthService
             ?? throw new UnauthorizedAccessException("Użytkownik nie istnieje.");
 
         return await GenerateTokensAsync(user);
+    }
+
+    public async Task RevokeAsync(RefreshTokenDto dto)
+    {
+        var stored = await _db.RefreshTokens
+            .FirstOrDefaultAsync(r => r.Token == dto.RefreshToken && !r.IsRevoked)
+            ?? throw new UnauthorizedAccessException("Nieprawidłowy refresh token.");
+
+        stored.IsRevoked = true;
+        await _db.SaveChangesAsync();
     }
 
     private async Task<TokenDto> GenerateTokensAsync(ApplicationUser user)

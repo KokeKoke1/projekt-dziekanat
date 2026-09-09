@@ -10,4 +10,15 @@ public class EfGradeRepository : EfGenericRepository<Grade, Guid>, IGradeReposit
 
     public Task<List<Grade>> FindByStudentIdAsync(Guid studentId) =>
         _set.Where(g => g.StudentId == studentId).ToListAsync();
+
+    public Task<List<Grade>> FindByStudentIdWithDetailsAsync(Guid studentId) =>
+        WithDetails().Where(g => g.StudentId == studentId).ToListAsync();
+
+    public Task<Grade?> FindByIdWithDetailsAsync(Guid id) =>
+        WithDetails().FirstOrDefaultAsync(g => g.Id == id);
+
+    private IQueryable<Grade> WithDetails() =>
+        _set.Include(g => g.Course)
+            .Include(g => g.Lecturer)
+            .Include(g => g.AcademicYear);
 }

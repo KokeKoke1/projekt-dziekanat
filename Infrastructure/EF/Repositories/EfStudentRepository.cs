@@ -17,6 +17,12 @@ public class EfStudentRepository : EfGenericRepository<Student, Guid>, IStudentR
     public Task<List<Student>> FindByStatusAsync(StudentStatus status) =>
         _set.Where(s => s.Status == status).ToListAsync();
 
+    public Task<Student?> FindByIdWithGradesAsync(Guid id) =>
+        _set.Include(s => s.Grades).ThenInclude(g => g.Course)
+            .Include(s => s.Grades).ThenInclude(g => g.Lecturer)
+            .Include(s => s.Grades).ThenInclude(g => g.AcademicYear)
+            .FirstOrDefaultAsync(s => s.Id == id);
+
     public async Task<(List<Student> Items, int TotalCount)> FindPagedAsync(int page, int pageSize)
     {
         var total = await _set.CountAsync();

@@ -21,9 +21,21 @@ public class UniversityDbContext : IdentityDbContext<ApplicationUser>
     {
         base.OnModelCreating(builder);
 
-        builder.Entity<Student>().HasKey(s => s.Id);
-        builder.Entity<Student>().Property(s => s.Id).ValueGeneratedNever();
-        builder.Entity<Student>().Ignore(s => s.Grades);
+        builder.Entity<Student>(e =>
+        {
+            e.HasKey(s => s.Id);
+            e.Property(s => s.Id).ValueGeneratedNever();
+
+            e.HasMany(s => s.Grades)
+                .WithOne(g => g.Student)
+                .HasForeignKey(g => g.StudentId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(s => s.DegreeProgram)
+                .WithMany()
+                .HasForeignKey(s => s.DegreeProgramId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
 
         builder.Entity<Lecturer>().HasKey(l => l.Id);
         builder.Entity<Lecturer>().Property(l => l.Id).ValueGeneratedNever();
@@ -31,8 +43,28 @@ public class UniversityDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<Course>().HasKey(c => c.Id);
         builder.Entity<Course>().Property(c => c.Id).ValueGeneratedNever();
 
-        builder.Entity<Grade>().HasKey(g => g.Id);
-        builder.Entity<Grade>().Property(g => g.Id).ValueGeneratedNever();
+        builder.Entity<Grade>(e =>
+        {
+            e.HasKey(g => g.Id);
+            e.Property(g => g.Id).ValueGeneratedNever();
+
+            // Restrict: nie kasujemy ocen tylko dlatego, ze ktos usuwa przedmiot
+            // albo wykladowce - ocena jest dokumentem, ktory ma przetrwac.
+            e.HasOne(g => g.Course)
+                .WithMany()
+                .HasForeignKey(g => g.CourseId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(g => g.Lecturer)
+                .WithMany()
+                .HasForeignKey(g => g.LecturerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(g => g.AcademicYear)
+                .WithMany()
+                .HasForeignKey(g => g.AcademicYearId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
 
         builder.Entity<AcademicYear>().HasKey(a => a.Id);
         builder.Entity<AcademicYear>().Property(a => a.Id).ValueGeneratedNever();

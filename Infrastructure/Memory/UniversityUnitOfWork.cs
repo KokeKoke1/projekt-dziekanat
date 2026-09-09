@@ -5,12 +5,22 @@ namespace Infrastructure.Memory;
 
 public class UniversityUnitOfWork : IUniversityUnitOfWork
 {
-    public IStudentRepository Students { get; } = new MemoryStudentRepository();
-    public ILecturerRepository Lecturers { get; } = new MemoryLecturerRepository();
-    public IGradeRepository Grades { get; } = new MemoryGradeRepository();
-    public ICourseRepository Courses { get; } = new MemoryCourseRepository();
-    public IAcademicYearRepository AcademicYears { get; } = new MemoryAcademicYearRepository();
-    public IDegreeProgramRepository DegreePrograms { get; } = new MemoryDegreeProgramRepository();
+    public UniversityUnitOfWork()
+    {
+        Lecturers = new MemoryLecturerRepository();
+        Courses = new MemoryCourseRepository();
+        AcademicYears = new MemoryAcademicYearRepository();
+        DegreePrograms = new MemoryDegreeProgramRepository();
+        Grades = new MemoryGradeRepository(Courses, Lecturers, AcademicYears);
+        Students = new MemoryStudentRepository(Grades);
+    }
+
+    public IStudentRepository Students { get; }
+    public ILecturerRepository Lecturers { get; }
+    public IGradeRepository Grades { get; }
+    public ICourseRepository Courses { get; }
+    public IAcademicYearRepository AcademicYears { get; }
+    public IDegreeProgramRepository DegreePrograms { get; }
 
     public Task<int> SaveChangesAsync() => Task.FromResult(0);
     public Task BeginTransactionAsync() => Task.CompletedTask;

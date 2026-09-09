@@ -1,6 +1,8 @@
 using System.Text;
+using ApplicationCore.Auth;
 using ApplicationCore.Interfaces.Auth;
 using ApplicationCore.Interfaces.University;
+using ApplicationCore.Services;
 using ApplicationCore.Validators;
 using BackendLab01;
 using BackendLab01.Exceptions;
@@ -38,6 +40,15 @@ var jwtSection = builder.Configuration.GetSection("JwtSettings");
 builder.Services.Configure<JwtSettings>(jwtSection);
 var jwtSettings = jwtSection.Get<JwtSettings>()!;
 
+// Fail fast: pusty albo zbyt krotki klucz oznacza brak konfiguracji, a nie
+// "aplikacja dziala, tylko tokeny sa slabe". HMAC-SHA256 wymaga min. 32 bajtow.
+if (string.IsNullOrWhiteSpace(jwtSettings.SecretKey) || jwtSettings.SecretKey.Length < 32)
+{
+    throw new InvalidOperationException(
+        "Brak poprawnego JwtSettings:SecretKey (wymagane min. 32 znaki). " +
+        "Ustaw zmienna srodowiskowa JwtSettings__SecretKey albo uzyj 'dotnet user-secrets'.");
+}
+
 builder.Services.AddAuthentication(opt =>
 {
     opt.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -59,13 +70,17 @@ builder.Services.AddAuthentication(opt =>
 
 builder.Services.AddAuthorization(opt =>
 {
-    opt.AddPolicy("AdminOnly", p => p.RequireRole("Admin"));
-    opt.AddPolicy("PracownikOrAdmin", p => p.RequireRole("Admin", "Pracownik"));
+    opt.AddPolicy(AppPolicies.AdminOnly, p => p.RequireRole(AppRoles.Admin));
+    opt.AddPolicy(AppPolicies.StaffOrAdmin, p => p.RequireRole(AppRoles.Admin, AppRoles.Staff));
 });
 
 // App services
 builder.Services.AddScoped<IUniversityUnitOfWork, EfUniversityUnitOfWork>();
-builder.Services.AddScoped<IStudentService, MemoryStudentService>();
+builder.Services.AddScoped<IStudentService, StudentService>();
+builder.Services.AddScoped<ILecturerService, LecturerService>();
+builder.Services.AddScoped<ICourseService, CourseService>();
+builder.Services.AddScoped<IAcademicYearService, AcademicYearService>();
+builder.Services.AddScoped<IDegreeProgramService, DegreeProgramService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<UniversitySeeder>();
 
@@ -136,14 +151,9 @@ if (app.Environment.IsDevelopment())
 app.MapRazorPages();
 app.MapControllers();
 
-app.MapGet("/api/debug", async (IUniversityUnitOfWork uow) =>
-{
-    var courses        = await uow.Courses.FindAllAsync();
-    var lecturers      = await uow.Lecturers.FindAllAsync();
-    var years          = await uow.AcademicYears.FindAllAsync();
-    var degreePrograms = await uow.DegreePrograms.FindAllAsync();
-    return Results.Ok(new { courses, lecturers, years, degreePrograms });
-});
+// Endpoint /api/debug usuniety - zrzucal cala baze publicznie, bez autoryzacji.
+// Identyfikatory slownikowe pobiera sie teraz z normalnych zasobow REST:
+// GET /api/courses, /api/lecturers, /api/academic-years, /api/degree-programs
 
 app.Run();
 

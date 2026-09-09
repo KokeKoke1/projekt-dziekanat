@@ -1,3 +1,4 @@
+using ApplicationCore.Auth;
 using ApplicationCore.Models.University;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -32,7 +33,7 @@ public class UniversitySeeder
 
     private async Task SeedRolesAsync()
     {
-        foreach (var role in new[] { "Admin", "Pracownik", "User" })
+        foreach (var role in AppRoles.All)
         {
             if (!await _roleManager.RoleExistsAsync(role))
                 await _roleManager.CreateAsync(new IdentityRole(role));
@@ -45,14 +46,14 @@ public class UniversitySeeder
         {
             var admin = new ApplicationUser { UserName = "admin@wsei.edu.pl", Email = "admin@wsei.edu.pl", FirstName = "Admin", LastName = "WSEI", EmailConfirmed = true };
             await _userManager.CreateAsync(admin, "Admin@123!");
-            await _userManager.AddToRoleAsync(admin, "Admin");
+            await _userManager.AddToRoleAsync(admin, AppRoles.Admin);
         }
 
         if (await _userManager.FindByEmailAsync("dziekanat@wsei.edu.pl") == null)
         {
             var pracownik = new ApplicationUser { UserName = "dziekanat@wsei.edu.pl", Email = "dziekanat@wsei.edu.pl", FirstName = "Pracownik", LastName = "Dziekanatu", EmailConfirmed = true };
             await _userManager.CreateAsync(pracownik, "Dziekanat@123!");
-            await _userManager.AddToRoleAsync(pracownik, "Pracownik");
+            await _userManager.AddToRoleAsync(pracownik, AppRoles.Staff);
         }
     }
 

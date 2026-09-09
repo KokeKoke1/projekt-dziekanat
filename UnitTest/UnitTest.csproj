@@ -4,6 +4,7 @@
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
         <TargetFramework>net9.0</TargetFramework>
+        <RollForward>LatestMajor</RollForward>
         <LangVersion>12</LangVersion>
     </PropertyGroup>
 

@@ -14,11 +14,12 @@ konta użytkowników z rolami i autoryzacją JWT.
 2. [Architektura](#architektura)
 3. [Model autoryzacji](#model-autoryzacji)
 4. [Endpointy API](#endpointy-api)
-5. [Dane startowe](#dane-startowe)
-6. [Walidacja](#walidacja)
-7. [Testy](#testy)
-8. [Technologie](#technologie)
-9. [Mapowanie na laboratoria](#mapowanie-na-laboratoria)
+5. [Integracje: SignalR, RabbitMQ, MongoDB, gRPC](#integracje-signalr-rabbitmq-mongodb-grpc)
+6. [Dane startowe](#dane-startowe)
+7. [Walidacja](#walidacja)
+8. [Testy](#testy)
+9. [Technologie](#technologie)
+10. [Mapowanie na laboratoria](#mapowanie-na-laboratoria)
 
 ---
 
@@ -92,6 +93,8 @@ ApplicationCore/          rdzeń — bez zależności od frameworków webowych
 Infrastructure/           implementacje zależności zewnętrznych
 │   EF/                   DbContext, repozytoria EF Core, Unit of Work, seeder, migracje
 │   Memory/               repozytoria in-memory (alternatywna implementacja tych samych interfejsów)
+│   Messaging/            publikacja zdarzeń do RabbitMQ
+│   Mongo/                archiwum ocen w MongoDB
 │   Identity/             ApplicationUser, RefreshToken
 │   Security/             AuthService, JwtSettings
 
@@ -99,8 +102,13 @@ Web/                      warstwa prezentacji (ASP.NET Core)
 │   Controllers/          Students, Auth, Lecturers, Courses, AcademicYears, DegreePrograms
 │   Exceptions/           ProblemDetailsExceptionHandler
 │   Mapper/               profil AutoMapper
+│   Hubs/                 GradesHub — powiadomienia SignalR
+│   Grpc/                 implementacja usługi gRPC
 │   Pages/                RazorPages — quiz z Laboratorium 1 (zachowany osobno od dziekanatu)
 
+Grpc.Contracts/           wspolny kontrakt .proto (serwer + klient)
+GrpcClientDemo/           konsolowy klient gRPC do demonstracji
+StatisticsWorker/         konsument kolejki RabbitMQ liczacy statystyki ocen
 UnitTest/                 testy jednostkowe i integracyjne
 ```
 
@@ -208,6 +216,132 @@ Błędy zwracane są w formacie RFC 7807 Problem Details przez globalny
 
 ---
 
+## Integracje: SignalR, RabbitMQ, MongoDB, gRPC
+
+Wystawienie oceny publikuje zdarzenie domenowe `GradeIssuedEvent`. Zdarzenie trafia
+do wszystkich **włączonych** kanałów; każdy kanał obsługuje własne błędy, więc awaria
+brokera nie cofa zapisanej oceny ani nie psuje odpowiedzi HTTP.
+
+```
+POST /api/students/{id}/grades
+        │
+        ├─ zapis do SQLite  ← źródło prawdy, transakcyjne
+        │
+        └─ GradeIssuedEvent
+                ├─ SignalR   → powiadomienie na żywo (zawsze włączone)
+                ├─ RabbitMQ  → kolejka statystyk (opcjonalne)
+                └─ MongoDB   → archiwum ocen dla /api/v2 (opcjonalne)
+```
+
+**RabbitMQ i MongoDB są domyślnie wyłączone**, żeby projekt uruchamiał się bez Dockera.
+Włącza się je w `Web/appsettings.json` (`"Enabled": true`) po `docker compose up -d`.
+
+### SignalR — powiadomienia na żywo
+
+Hub pod `/hubs/grades`. Klient odbiera zdarzenie `GradeIssued` przy każdej wystawionej
+ocenie, a metodą `SubscribeToStudent(studentId)` może zawęzić się do jednego studenta.
+Nie wymaga Dockera — działa od razu.
+
+### RabbitMQ — kolejka statystyk
+
+API publikuje wiadomość do kolejki `grade-statistics`. Konsumentem jest osobna aplikacja
+konsolowa `StatisticsWorker`, która liczy średnią i rozkład ocen per przedmiot.
+Wiadomości są trwałe (`DeliveryMode = 2`) i potwierdzane ręcznie.
+
+### MongoDB — archiwum i raporty
+
+Zdenormalizowany model odczytowy pod `/api/v2/grades`. Statystyki liczy agregacja
+po stronie Mongo, nie w pamięci aplikacji. Przy wyłączonym Mongo endpointy zwracają
+**503** z instrukcją, zamiast wywracać się wyjątkiem połączenia.
+
+### gRPC — kontrakt binarny
+
+Usługa `StudentsService` (`GetStudent`, `ListStudents`, `GetGrades`) opisana w
+`Grpc.Contracts/Protos/dziekanat.proto` i hostowana przez Web obok REST.
+Kontrakt leży w osobnym projekcie, więc serwer, klient demo i testy korzystają
+z jednego wygenerowanego zestawu typów. Usługa woła ten sam `IStudentService`
+co kontrolery REST — to druga forma dostępu, nie druga implementacja.
+
+### Jak to przetestować
+
+#### Bez Dockera — całość automatycznie
+
+```bash
+dotnet test UnitTest/UnitTest.csproj
+```
+
+55 testów, w tym SignalR i gRPC. Nie wymaga uruchomionej aplikacji ani Dockera.
+
+#### gRPC — na żywo
+
+W jednym terminalu API, w drugim klienta:
+
+```bash
+dotnet run --project Web
+```
+
+```bash
+dotnet run --project GrpcClientDemo
+```
+
+Klient wypisze listę studentów, szczegóły pierwszego z nich, jego oceny ze średnią
+oraz sprawdzi, że nieistniejące id zwraca `NotFound`.
+
+#### SignalR — na żywo w przeglądarce
+
+Przy działającym API otwórz konsolę przeglądarki na `https://localhost:7077` i wklej:
+
+```js
+const s = document.createElement('script');
+s.src = 'https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js';
+s.onload = async () => {
+  const c = new signalR.HubConnectionBuilder().withUrl('/hubs/grades').build();
+  c.on('GradeIssued', g => console.log('NOWA OCENA:', g.studentName, g.courseName, g.value));
+  await c.start();
+  console.log('Podlaczony do huba. Wystaw ocene przez Swaggera.');
+};
+document.head.appendChild(s);
+```
+
+Następnie wystaw ocenę przez Swagger — powiadomienie pojawi się w konsoli natychmiast.
+
+#### RabbitMQ — kolejka statystyk
+
+```bash
+docker compose up -d rabbitmq
+```
+
+Ustaw `"RabbitMq": { "Enabled": true }` w `Web/appsettings.json`, uruchom API,
+a w osobnym terminalu konsumenta:
+
+```bash
+dotnet run --project StatisticsWorker
+```
+
+Każda wystawiona ocena wypisze się u konsumenta razem z przeliczoną średnią
+i rozkładem per przedmiot. Panel brokera: `http://localhost:15672` (guest/guest) —
+w zakładce Queues widać kolejkę `grade-statistics` i przepływ wiadomości.
+
+#### MongoDB — archiwum i raporty
+
+```bash
+docker compose up -d mongo mongo-express
+```
+
+Ustaw `"MongoDb": { "Enabled": true }`, uruchom API i wystaw kilka ocen. Potem:
+
+```bash
+curl -k https://localhost:7077/api/v2/grades
+curl -k https://localhost:7077/api/v2/grades/statistics
+```
+
+Zawartość bazy można też podejrzeć w przeglądarce na `http://localhost:8081`.
+
+Przy `"Enabled": false` te endpointy zwracają **503** z instrukcją — to zachowanie
+jest pokryte testem, żeby projekt nie wywracał się u kogoś bez Dockera.
+
+---
+
 ## Dane startowe
 
 Seeder jest idempotentny — przy każdym starcie uzupełnia tylko to, czego brakuje.
@@ -248,7 +382,7 @@ data wystawienia wymagana i nie może być przyszła.
 
 ## Testy
 
-**43 testy, wszystkie przechodzą.**
+**55 testów, wszystkie przechodzą.**
 
 | Klasa | Liczba | Zakres |
 |---|---|---|
@@ -256,11 +390,15 @@ data wystawienia wymagana i nie może być przyszła.
 | `DictionaryEndpointsTests` | 11 | endpointy słownikowe i egzekwowanie polityk |
 | `StudentsIntegrationTests` | 7 | CRUD studenta, autoryzacja, paginacja |
 | `AuthIntegrationTests` | 7 | rejestracja, logowanie, refresh, revoke |
+| `GrpcStudentsServiceTests` | 6 | usługa gRPC, kody `NotFound` / `InvalidArgument` |
 | `GenericRepositoryTest` | 4 | repozytorium generyczne (Lab 1) |
+| `GradeArchiveTests` | 4 | zachowanie przy wyłączonym MongoDB i RabbitMQ |
 | `MemoryQuizServiceTest` | 3 | serwis quizu (Lab 1) |
+| `SignalRGradesHubTests` | 2 | powiadomienia na żywo, subskrypcja studenta |
 
 Testy integracyjne uruchamiają prawdziwą aplikację przez `WebApplicationFactory`
-na bazie SQLite w pamięci.
+na bazie SQLite w pamięci. Testy SignalR i gRPC podpinają się pod ten sam serwer
+testowy, więc **cały zestaw przechodzi bez Dockera i bez uruchamiania aplikacji**.
 
 ---
 
@@ -291,6 +429,12 @@ na bazie SQLite w pamięci.
 | Lab 5 — oceny | wystawianie, odczyt i edycja ocen, wyjątki domenowe, `ProblemDetailsExceptionHandler` |
 | Lab 6 — EF Core + Identity | `UniversityDbContext`, repozytoria EF, migracje, seeder, role |
 | Lab 7 — JWT | `AuthService`, refresh token, `revoke`, polityki `AppPolicies` |
-| Lab 8 — testy integracyjne | `CustomWebApplicationFactory`, 36 testów integracyjnych |
+| Lab 8 — testy integracyjne | `CustomWebApplicationFactory`, 48 testów integracyjnych |
+| Lab 8 — MongoDB | archiwum ocen i raporty pod `/api/v2/grades` |
+| Docker + RabbitMQ | kolejka `grade-statistics`, konsument `StatisticsWorker`, `docker-compose.yml` |
+| SignalR | hub `/hubs/grades` z powiadomieniami o wystawionych ocenach |
+| Lab 10 — gRPC | `StudentsService` w `Grpc.Contracts`, klient `GrpcClientDemo` |
 
-**Nie zrealizowane:** MongoDB, RabbitMQ + Docker, SignalR, gRPC.
+Laboratoria gRPC i SignalR w materiałach dotyczą generowania PDF-ów i czatu.
+Tutaj te same technologie zostały użyte w domenie dziekanatu — usługa studentów
+po gRPC i powiadomienia o ocenach po SignalR.

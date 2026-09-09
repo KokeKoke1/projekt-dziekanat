@@ -1,8 +1,13 @@
 using System.Text;
 using ApplicationCore.Auth;
 using ApplicationCore.Interfaces.Auth;
+using ApplicationCore.Interfaces.Messaging;
 using ApplicationCore.Interfaces.University;
 using ApplicationCore.Services;
+using BackendLab01.Grpc;
+using BackendLab01.Hubs;
+using Infrastructure.Messaging;
+using Infrastructure.Mongo;
 using ApplicationCore.Validators;
 using BackendLab01;
 using BackendLab01.Exceptions;
@@ -84,6 +89,44 @@ builder.Services.AddScoped<IDegreeProgramService, DegreeProgramService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<UniversitySeeder>();
 
+// Powiadomienia o wystawionych ocenach.
+// StudentService zna tylko IGradeEventPublisher; kanaly sa doklejane tutaj,
+// a Composite rozsyla zdarzenie do wszystkich wlaczonych.
+builder.Services.Configure<RabbitMqSettings>(
+    builder.Configuration.GetSection(RabbitMqSettings.SectionName));
+
+builder.Services.AddSignalR();
+builder.Services.AddScoped<IGradeNotificationChannel, SignalRGradeNotifier>();
+
+var rabbitEnabled = builder.Configuration
+    .GetSection(RabbitMqSettings.SectionName).GetValue<bool>("Enabled");
+
+if (rabbitEnabled)
+{
+    // Singleton - polaczenie z brokerem jest podtrzymywane miedzy zadaniami.
+    builder.Services.AddSingleton<IGradeNotificationChannel, RabbitMqGradeEventPublisher>();
+}
+
+// MongoDB - archiwum ocen i model odczytowy dla /api/v2/grades
+builder.Services.Configure<MongoSettings>(
+    builder.Configuration.GetSection(MongoSettings.SectionName));
+
+var mongoEnabled = builder.Configuration
+    .GetSection(MongoSettings.SectionName).GetValue<bool>("Enabled");
+
+if (mongoEnabled)
+{
+    builder.Services.AddSingleton<MongoGradeArchive>();
+    builder.Services.AddSingleton<IGradeArchive>(sp => sp.GetRequiredService<MongoGradeArchive>());
+    builder.Services.AddSingleton<IGradeNotificationChannel>(sp => sp.GetRequiredService<MongoGradeArchive>());
+}
+else
+{
+    builder.Services.AddSingleton<IGradeArchive, UnavailableGradeArchive>();
+}
+
+builder.Services.AddScoped<IGradeEventPublisher, CompositeGradeEventPublisher>();
+
 // Validation
 builder.Services.AddFluentValidationAutoValidation();
 builder.Services.AddValidatorsFromAssemblyContaining<StudentCreateDtoValidator>();
@@ -98,6 +141,7 @@ builder.Services.AddAutoMapper(typeof(BackendLab01.Mapper.UniversityMappingProfi
 // Web
 builder.Services.AddRazorPages();
 builder.Services.AddControllers();
+builder.Services.AddGrpc();
 builder.Services.AddEndpointsApiExplorer();
 
 // Swagger z JWT
@@ -150,6 +194,8 @@ if (app.Environment.IsDevelopment())
 
 app.MapRazorPages();
 app.MapControllers();
+app.MapHub<GradesHub>("/hubs/grades");
+app.MapGrpcService<StudentsGrpcService>();
 
 // Endpoint /api/debug usuniety - zrzucal cala baze publicznie, bez autoryzacji.
 // Identyfikatory slownikowe pobiera sie teraz z normalnych zasobow REST:

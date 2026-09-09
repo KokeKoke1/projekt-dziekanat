@@ -6,18 +6,17 @@ Dokument roboczy. Diagnoza oparta na uruchomieniu aplikacji i odpytaniu API, nie
 
 ## Status
 
-**Zrobione (etapy 0–6):** projekt uruchamia się na nowszym runtime, oceny działają,
+**Zrobione (etapy 0–7):** projekt uruchamia się na nowszym runtime, oceny działają,
 kody HTTP się zgadzają, Unit of Work i Specification robią to, co deklarują,
 doszły endpointy słownikowe z politykami autoryzacji i endpoint `revoke`,
 sekret JWT wyszedł z repozytorium, README opisuje stan faktyczny.
+Doszły też cztery integracje: SignalR, RabbitMQ + Docker, MongoDB i gRPC.
 
-Testy: **43, wszystkie przechodzą** (było 18).
+Testy: **55, wszystkie przechodzą** (było 18). Cały zestaw działa bez Dockera.
 
-Historia repozytorium odtworzona: oryginał z GitHuba jako baza, poprawki jako
-8 opisanych commitów na gałęzi `main`. **Nie wypchnięte** — push zostaje po Twojej stronie.
-
-**Zostało:** etap 7 (MongoDB, RabbitMQ + Docker, SignalR, gRPC) oraz drobiazgi
-z etapu 8 wymienione niżej. Szczegóły przy każdym punkcie.
+**Zostało:** drobiazgi z etapów 4–6 i 8 oznaczone niżej jako „ZOSTAŁO" —
+głównie `ISystemUser`/`AppRole`, `AddUniversityEfModule()`, testy jednostkowe
+domeny, rozdzielenie projektu testowego i namespace `BackendLab01`.
 
 ---
 
@@ -226,7 +225,7 @@ na to test integracyjny, który dziś nie istnieje.
 28. **ZOSTAŁO.** Rozdzielić `UnitTest` na `UnitTests` i `IntegrationTests` — dziś testy jednostkowe
     i integracyjne leżą w jednym projekcie, co Lab 8 rozdziela.
 
-### Etap 7 — rozszerzenia zakresu  ❌ ZOSTAŁO
+### Etap 7 — rozszerzenia zakresu  ✅ ZROBIONE
 
 Do decyzji, ile z tego jest wymagane na Twoim zaliczeniu — ale każdy z tych labów jest
 w materiałach i żaden nie jest ruszony.

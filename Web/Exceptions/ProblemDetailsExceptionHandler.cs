@@ -20,10 +20,22 @@ public class ProblemDetailsExceptionHandler : IExceptionHandler
     {
         var (statusCode, title) = exception switch
         {
-            StudentNotFoundException     => (StatusCodes.Status404NotFound,  "Student nie znaleziony"),
-            LecturerNotFoundException    => (StatusCodes.Status400BadRequest, "Wykładowca nie znaleziony"),
-            CourseNotFoundException      => (StatusCodes.Status400BadRequest, "Przedmiot nie znaleziony"),
-            AcademicYearNotFoundException => (StatusCodes.Status400BadRequest, "Rok akademicki nie znaleziony"),
+            // Zasob wskazany w sciezce URL nie istnieje -> 404
+            StudentNotFoundException      => (StatusCodes.Status404NotFound, "Student nie znaleziony"),
+            GradeNotFoundException        => (StatusCodes.Status404NotFound, "Ocena nie znaleziona"),
+
+            // Zalogowany, ale nie wlasciciel wpisu i nie admin -> 403
+            ForbiddenOperationException   => (StatusCodes.Status403Forbidden, "Brak uprawnień"),
+
+            // Bledne dane logowania / zly lub wygasly refresh token -> 401
+            UnauthorizedAccessException   => (StatusCodes.Status401Unauthorized, "Nieautoryzowany"),
+
+            // Identyfikator przekazany w ciele zadania wskazuje na nieistniejacy zasob.
+            // Skladnia jest poprawna, tresc nie - stad 422, a nie 400.
+            LecturerNotFoundException     => (StatusCodes.Status422UnprocessableEntity, "Wykładowca nie znaleziony"),
+            CourseNotFoundException       => (StatusCodes.Status422UnprocessableEntity, "Przedmiot nie znaleziony"),
+            AcademicYearNotFoundException => (StatusCodes.Status422UnprocessableEntity, "Rok akademicki nie znaleziony"),
+
             _ => (StatusCodes.Status500InternalServerError, "Błąd serwera")
         };
 

@@ -23,7 +23,11 @@ public class EfSpecificationEvaluator<TEntity> where TEntity : class
             query = query.OrderByDescending(spec.OrderByDescending);
         }
 
-        query = spec.Includes.Aggregate(query, (current, include) => current.Include(include));
+        if (spec.Includes is not null)
+        {
+            query = spec.Includes.Aggregate(query, (current, include) => current.Include(include));
+        }
+
         return query;
     }
 }

@@ -1,147 +1,73 @@
-# System Dziekanatu – Backend API
+# System Dziekanatu — Backend API
 
 **Autor:** KokeKoke1
+**Przedmiot:** Programowanie Aplikacji Backend (WSEI), ścieżka niestacjonarna — projekt „Dziekanat"
 
-**Repozytorium:** https://github.com/KokeKoke1/projekt-dziekanat
-
-Projekt zaliczeniowy z przedmiotu *Programowanie Aplikacji Backend*. Aplikacja REST API symulująca system dziekanatu uczelni wyższej — zarządzanie studentami, wystawianie ocen, obsługa kont użytkowników z rolami i autoryzacją JWT.
+REST API symulujące system dziekanatu: studenci, oceny, dane słownikowe uczelni,
+konta użytkowników z rolami i autoryzacją JWT.
 
 ---
 
 ## Spis treści
 
-1. [Zrealizowane funkcje](#zrealizowane-funkcje)
-2. [Architektura projektu](#architektura-projektu)
-3. [Uruchomienie projektu](#uruchomienie-projektu)
-4. [Domyślne konta i dane testowe](#domyślne-konta-i-dane-testowe)
-5. [Autoryzacja JWT](#autoryzacja-jwt)
-6. [Endpointy API](#endpointy-api)
-7. [Walidacja danych](#walidacja-danych)
-8. [Testy](#testy)
-9. [Technologie](#technologie)
+1. [Uruchomienie](#uruchomienie)
+2. [Architektura](#architektura)
+3. [Model autoryzacji](#model-autoryzacji)
+4. [Endpointy API](#endpointy-api)
+5. [Dane startowe](#dane-startowe)
+6. [Walidacja](#walidacja)
+7. [Testy](#testy)
+8. [Technologie](#technologie)
+9. [Mapowanie na laboratoria](#mapowanie-na-laboratoria)
 
 ---
 
-## Zrealizowane funkcje
-
-### Zarządzanie studentami
-- Pobieranie listy wszystkich studentów z **paginacją** (parametry `page` i `size`)
-- Pobieranie szczegółów studenta wraz z jego ocenami
-- Dodawanie nowego studenta z walidacją wszystkich pól
-- Edycja danych studenta (możliwa tylko przez twórcę wpisu lub administratora)
-- Usuwanie studenta (możliwe tylko przez twórcę wpisu lub administratora)
-- Każdy student powiązany jest z kontem użytkownika, który go dodał (`CreatedByUserId`)
-
-### Zarządzanie ocenami
-- Wystawianie oceny studentowi — powiązanej z konkretnym przedmiotem, wykładowcą i rokiem akademickim
-- Pobieranie pełnej listy ocen studenta z nazwami przedmiotów i wykładowców
-- Edycja oceny — dozwolona zmiana tylko wartości oceny, daty wystawienia i typu; nie można zmieniać powiązań z przedmiotem ani wykładowcą
-- Walidacja poprawności wartości oceny (dopuszczalne: 2.0, 3.0, 3.5, 4.0, 4.5, 5.0)
-- Walidacja dat — data wystawienia nie może być w przyszłości
-
-### Rejestracja i logowanie
-- Rejestracja nowego konta użytkownika z imieniem, nazwiskiem i adresem e-mail
-- Logowanie za pomocą e-mail i hasła
-- Wydawanie krótkożyciowego tokenu dostępu JWT (ważny 15 minut)
-- Wydawanie długożyciowego refresh tokenu (ważny 7 dni) umożliwiającego odświeżenie sesji bez ponownego logowania
-- Refresh token jest jednorazowy — po użyciu zostaje unieważniony i wydawany jest nowy
-
-### Role i uprawnienia
-- System trzech ról: **Admin**, **Pracownik**, **User**
-- Nowo zarejestrowany użytkownik otrzymuje rolę **User**
-- Edycja i usuwanie rekordów możliwe tylko dla twórcy wpisu lub użytkownika z rolą Admin
-- Próba modyfikacji cudzego wpisu zwraca HTTP **403 Forbidden**
-- Odczyt danych (lista studentów, oceny) jest publiczny — nie wymaga logowania
-
-### Inicjowanie danych (Seeder)
-- Przy każdym uruchomieniu aplikacja sprawdza stan bazy i uzupełnia brakujące dane
-- Tworzone są role, konta administratorskie, przykładowi wykładowcy, studenci, przedmioty, lata akademickie i oceny
-
-### Obsługa błędów
-- Globalny handler wyjątków implementujący `IExceptionHandler`
-- Odpowiedzi błędów w formacie **RFC 7807 Problem Details**
-- Własne wyjątki domenowe: `StudentNotFoundException`, `LecturerNotFoundException`, `CourseNotFoundException`, `AcademicYearNotFoundException`
-
-### Dokumentacja API
-- Swagger UI dostępny w trybie deweloperskim
-- Obsługa autoryzacji JWT bezpośrednio w interfejsie Swagger (przycisk "Authorize")
-
----
-
-## Architektura projektu
-
-Projekt zbudowany według wzorca **Clean Architecture** z podziałem na cztery warstwy:
-
-```
-ApplicationCore/          – rdzeń aplikacji (niezależny od frameworków)
-│   Models/University/    – encje domenowe: Student, Lecturer, Grade, Course...
-│   DTOs/                 – obiekty transferu danych (request/response)
-│   Interfaces/           – interfejsy repozytoriów i serwisów
-│   Validators/           – walidatory FluentValidation
-│   Exceptions/           – własne wyjątki domenowe
-
-Infrastructure/           – implementacje zależności zewnętrznych
-│   EF/                   – DbContext, repozytoria EF Core, seeder, migracje
-│   Identity/             – ApplicationUser, RefreshToken
-│   Memory/               – repozytoria in-memory (używane w testach)
-│   Security/             – AuthService, JwtSettings
-
-Web/                      – warstwa prezentacji (ASP.NET Core)
-│   Controllers/          – StudentsController, AuthController
-│   Exceptions/           – ProblemDetailsExceptionHandler
-│   Mapper/               – profil AutoMapper
-│   Pages/                – strony RazorPages (quiz z Lab 1)
-
-UnitTest/                 – testy
-    Integration/          – testy integracyjne i end-to-end
-```
-
-Wzorce zastosowane w projekcie:
-- **Repository Pattern** — każda encja ma własny interfejs repozytorium
-- **Unit of Work** — `IUniversityUnitOfWork` grupuje wszystkie repozytoria i zarządza transakcjami
-- **DTO Pattern** — separacja modelu domenowego od danych zwracanych przez API
-- **Dependency Injection** — wszystkie zależności wstrzykiwane przez konstruktor
-
----
-
-## Uruchomienie projektu
+## Uruchomienie
 
 ### Wymagania
 
-- .NET 9 SDK — https://dotnet.microsoft.com/download/dotnet/9.0
+.NET SDK w wersji 9 lub nowszej. Projekty celują w `net9.0`, ale mają ustawione
+`<RollForward>LatestMajor</RollForward>`, więc uruchamiają się także na nowszym
+runtime (sprawdzone na .NET 10) bez instalowania dokładnie wersji 9.
 
 ### Kroki
 
 ```bash
-# 1. Klonowanie repozytorium
 git clone https://github.com/KokeKoke1/projekt-dziekanat
 cd projekt-dziekanat
-
-# 2. Uruchomienie aplikacji
 dotnet run --project Web/Web.csproj
 ```
 
-Aplikacja uruchamia się pod adresami:
-- **http://localhost:5058**
-- **https://localhost:7077**
+Adresy: **https://localhost:7077** oraz **http://localhost:5058**
+(HTTP przekierowuje na HTTPS).
 
-Baza danych SQLite (`university.db`) tworzy się automatycznie przy pierwszym uruchomieniu — nie wymaga żadnej dodatkowej konfiguracji.
+Baza SQLite `university.db` tworzy się automatycznie przy pierwszym starcie —
+migracje i dane startowe wykonują się same.
 
-### Swagger UI
+### Klucz JWT
 
-Po uruchomieniu dokumentacja API dostępna jest pod:
+W środowisku **Development** klucz podpisujący jest w `appsettings.Development.json`
+i projekt działa zaraz po sklonowaniu, bez konfiguracji.
+
+Poza Development klucza nie ma w repozytorium — trzeba go podać samemu:
+
+```bash
+export JwtSettings__SecretKey="dowolny-losowy-ciag-min-32-znaki"
+```
+
+Aplikacja **nie wystartuje** z pustym lub zbyt krótkim kluczem — zamiast działać
+z niebezpieczną konfiguracją, przerywa start z komunikatem, czego brakuje.
+
+### Swagger
 
 ```
-http://localhost:5058/swagger
+https://localhost:7077/swagger
 ```
 
-Aby korzystać z chronionych endpointów w Swaggerze:
-1. Wywołaj `POST /api/auth/login` z danymi logowania
-2. Skopiuj wartość `accessToken` z odpowiedzi
-3. Kliknij przycisk **Authorize** (🔒) w prawym górnym rogu Swaggera
-4. Wpisz `Bearer {skopiowany_token}` i potwierdź
+Aby wywołać chroniony endpoint: `POST /api/auth/login`, skopiuj `accessToken`,
+kliknij **Authorize** i wklej `Bearer {token}`.
 
-### Uruchomienie testów
+### Testy
 
 ```bash
 dotnet test UnitTest/UnitTest.csproj
@@ -149,95 +75,78 @@ dotnet test UnitTest/UnitTest.csproj
 
 ---
 
-## Domyślne konta i dane testowe
+## Architektura
 
-Seeder automatycznie tworzy poniższe dane przy pierwszym uruchomieniu:
-
-### Konta użytkowników
-
-| Email | Hasło | Rola |
-|---|---|---|
-| `admin@wsei.edu.pl` | `Admin@123!` | Admin |
-| `dziekanat@wsei.edu.pl` | `Dziekanat@123!` | Pracownik |
-
-### Studenci
-
-| Imię i nazwisko | Kierunek | Rok | Status |
-|---|---|---|---|
-| Marek Wiśniewski | INF | 3 | Aktywny |
-| Karolina Zając | INF | 2 | Aktywny |
-| Piotr Lewandowski | ZIF | 1 | Aktywny |
-| Natalia Kowalczyk | INF | 2 | Aktywny |
-| Bartosz Maj | EIT | 1 | Aktywny |
-| Aleksandra Dąbrowska | ZIF | 3 | Absolwent |
-
-### Wykładowcy
-
-| Imię i nazwisko | Tytuł | Wydział |
-|---|---|---|
-| Jan Kowalski | dr hab. | Informatyki |
-| Anna Nowak | prof. dr hab. | Informatyki |
-| Tomasz Witkowski | mgr | Matematyki |
-
-### Przedmioty
-
-| Nazwa | Kod | ECTS |
-|---|---|---|
-| Programowanie obiektowe | INF101 | 6 |
-| Bazy danych | INF201 | 5 |
-| Matematyka dyskretna | MAT101 | 4 |
-| Sieci komputerowe | INF301 | 5 |
-| Technologie webowe | INF401 | 4 |
-| Algorytmy i struktury danych | INF102 | 6 |
-
-### Lata akademickie
-
-- 2023/2024
-- 2024/2025
-
-Aby uzyskać identyfikatory (ID) potrzebne do wystawiania ocen, wywołaj:
+Clean Architecture, cztery projekty:
 
 ```
-GET /api/debug
+ApplicationCore/          rdzeń — bez zależności od frameworków webowych
+│   Models/University/    encje: Student, Lecturer, Grade, Course, AcademicYear, DegreeProgram
+│   DTOs/                 obiekty transferu danych
+│   Interfaces/           kontrakty repozytoriów i serwisów
+│   Services/             logika aplikacyjna (StudentService, LecturerService, ...)
+│   Validators/           reguły FluentValidation
+│   Exceptions/           wyjątki domenowe
+│   Auth/                 nazwy ról i polityk autoryzacji
+
+Infrastructure/           implementacje zależności zewnętrznych
+│   EF/                   DbContext, repozytoria EF Core, Unit of Work, seeder, migracje
+│   Memory/               repozytoria in-memory (alternatywna implementacja tych samych interfejsów)
+│   Identity/             ApplicationUser, RefreshToken
+│   Security/             AuthService, JwtSettings
+
+Web/                      warstwa prezentacji (ASP.NET Core)
+│   Controllers/          Students, Auth, Lecturers, Courses, AcademicYears, DegreePrograms
+│   Exceptions/           ProblemDetailsExceptionHandler
+│   Mapper/               profil AutoMapper
+│   Pages/                RazorPages — quiz z Laboratorium 1 (zachowany osobno od dziekanatu)
+
+UnitTest/                 testy jednostkowe i integracyjne
 ```
+
+### Repository + Unit of Work
+
+Repozytoria **wyłącznie śledzą** zmiany — nie zapisują ich. Jedynym miejscem
+zatwierdzającym jest `IUniversityUnitOfWork.SaveChangesAsync()`. Dzięki temu
+operacja dotykająca kilku repozytoriów trafia do bazy jako jeden zapis,
+a `BeginTransactionAsync` / `CommitTransactionAsync` / `RollbackTransactionAsync`
+mają realne znaczenie.
+
+Metody `Add` / `Update` / `RemoveById` są synchroniczne celowo: w EF Core operują
+tylko na change trackerze w pamięci i nie mają odpowiedników asynchronicznych.
+
+### Specification
+
+`FindBySpecification` w repozytorium EF przepuszcza specyfikację przez
+`EfSpecificationEvaluator` (kryteria, sortowanie, `Include`). Wariant in-memory
+robi to samo przez `MemorySpecificationEvaluator`.
 
 ---
 
-## Autoryzacja JWT
+## Model autoryzacji
 
-### Proces logowania
+Trzy role: **Admin**, **Pracownik**, **User**. Nowe konto z rejestracji dostaje **User**.
 
-```
-POST /api/auth/login
-→ accessToken  (ważny 15 minut)
-→ refreshToken (ważny 7 dni)
-```
+Stosowane są dwa niezależne mechanizmy:
 
-Token dostępu należy dołączać do żądań w nagłówku:
+**1. Własność wpisu** — dla studentów i ocen. Modyfikować może twórca wpisu
+albo Admin. Próba edycji cudzego wpisu kończy się `403 Forbidden`
+(wyjątek domenowy `ForbiddenOperationException`, nie wyjątek frameworkowy).
 
-```
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-```
+**2. Polityki ról** — dla danych słownikowych uczelni:
 
-### Odświeżanie tokenu
+| Polityka | Role | Zastosowanie |
+|---|---|---|
+| `StaffOrAdmin` | Admin, Pracownik | dodawanie i edycja wykładowców, przedmiotów, lat, kierunków |
+| `AdminOnly` | Admin | usuwanie wykładowców i przedmiotów |
 
-Gdy token wygaśnie, można uzyskać nowy bez ponownego logowania:
+Odczyt wszystkich zasobów jest publiczny i nie wymaga tokenu.
 
-```
-POST /api/auth/refresh
-{ "refreshToken": "..." }
-→ nowy accessToken + nowy refreshToken
-```
+### Tokeny
 
-Każdy refresh token jest jednorazowy. Po użyciu stary token jest unieważniany.
-
-### Poziomy dostępu
-
-| Operacja | Wymagany poziom |
-|---|---|
-| Odczyt studentów i ocen | Publiczny (brak tokenu) |
-| Dodawanie studentów i ocen | Zalogowany użytkownik |
-| Edycja i usuwanie | Twórca wpisu **lub** Admin |
+`POST /api/auth/login` zwraca access token (15 min) i refresh token (7 dni).
+Refresh token jest jednorazowy — po użyciu zostaje unieważniony i wydany nowy.
+`POST /api/auth/revoke` unieważnia refresh token (wylogowanie).
 
 ---
 
@@ -247,159 +156,111 @@ Każdy refresh token jest jednorazowy. Po użyciu stary token jest unieważniany
 
 | Metoda | Ścieżka | Opis |
 |---|---|---|
-| `POST` | `/api/auth/register` | Rejestracja nowego konta |
-| `POST` | `/api/auth/login` | Logowanie, zwraca tokeny |
-| `POST` | `/api/auth/refresh` | Odświeżenie tokenu dostępu |
+| `POST` | `/api/auth/register` | rejestracja, zwraca tokeny |
+| `POST` | `/api/auth/login` | logowanie, zwraca tokeny |
+| `POST` | `/api/auth/refresh` | odświeżenie sesji |
+| `POST` | `/api/auth/revoke` | wylogowanie — unieważnia refresh token |
 
-### Studenci
+### Studenci i oceny
 
-| Metoda | Ścieżka | Dostęp | Opis |
-|---|---|---|---|
-| `GET` | `/api/students?page=1&size=10` | Publiczny | Lista studentów z paginacją |
-| `GET` | `/api/students/{id}` | Publiczny | Szczegóły studenta + oceny |
-| `POST` | `/api/students` | Zalogowany | Dodaj studenta |
-| `PUT` | `/api/students/{id}` | Twórca lub Admin | Aktualizuj dane studenta |
-| `DELETE` | `/api/students/{id}` | Twórca lub Admin | Usuń studenta |
-
-### Oceny studenta
-
-| Metoda | Ścieżka | Dostęp | Opis |
-|---|---|---|---|
-| `GET` | `/api/students/{id}/grades` | Publiczny | Lista ocen studenta |
-| `POST` | `/api/students/{id}/grades` | Zalogowany | Wystaw ocenę |
-| `PUT` | `/api/students/{id}/grades/{gradeId}` | Twórca lub Admin | Edytuj ocenę |
-
-### Pozostałe
-
-| Metoda | Ścieżka | Opis |
+| Metoda | Ścieżka | Dostęp |
 |---|---|---|
-| `GET` | `/api/debug` | Lista kursów, wykładowców, lat akademickich z ID |
+| `GET` | `/api/students?page=1&size=10` | publiczny |
+| `GET` | `/api/students/{id}` | publiczny |
+| `POST` | `/api/students` | zalogowany |
+| `PUT` | `/api/students/{id}` | twórca lub Admin |
+| `DELETE` | `/api/students/{id}` | twórca lub Admin |
+| `GET` | `/api/students/{id}/grades` | publiczny |
+| `POST` | `/api/students/{id}/grades` | zalogowany |
+| `PUT` | `/api/students/{id}/grades/{gradeId}` | twórca lub Admin |
+
+Edycja oceny zmienia wyłącznie wartość, typ i datę. Powiązania z przedmiotem,
+wykładowcą i rokiem akademickim są niezmienne.
+
+### Dane słownikowe
+
+| Metoda | Ścieżka | Dostęp |
+|---|---|---|
+| `GET` | `/api/lecturers`, `/api/lecturers/{id}` | publiczny |
+| `POST`, `PUT` | `/api/lecturers` | StaffOrAdmin |
+| `DELETE` | `/api/lecturers/{id}` | AdminOnly |
+| `GET` | `/api/courses`, `/api/courses/{id}` | publiczny |
+| `POST`, `PUT` | `/api/courses` | StaffOrAdmin |
+| `DELETE` | `/api/courses/{id}` | AdminOnly |
+| `GET` | `/api/academic-years`, `/api/degree-programs` | publiczny |
+| `POST` | `/api/academic-years`, `/api/degree-programs` | StaffOrAdmin |
+
+Identyfikatory potrzebne do wystawienia oceny bierze się z `GET /api/courses`,
+`GET /api/lecturers` i `GET /api/academic-years`.
+
+### Kody odpowiedzi
+
+| Kod | Kiedy |
+|---|---|
+| `400` | błąd walidacji ciała żądania |
+| `401` | brak tokenu, błędne dane logowania, zły lub unieważniony refresh token |
+| `403` | zalogowany, ale nie właściciel wpisu / rola bez uprawnień |
+| `404` | zasób z adresu URL nie istnieje |
+| `422` | identyfikator w ciele żądania wskazuje na nieistniejący przedmiot, wykładowcę lub rok |
+
+Błędy zwracane są w formacie RFC 7807 Problem Details przez globalny
+`IExceptionHandler`.
 
 ---
 
-### Przykładowe żądania
+## Dane startowe
 
-#### Rejestracja
-```json
-POST /api/auth/register
-{
-  "email": "nowy@student.pl",
-  "password": "Haslo@123!",
-  "firstName": "Jan",
-  "lastName": "Testowy"
-}
-```
+Seeder jest idempotentny — przy każdym starcie uzupełnia tylko to, czego brakuje.
 
-#### Logowanie
-```json
-POST /api/auth/login
-{
-  "email": "admin@wsei.edu.pl",
-  "password": "Admin@123!"
-}
-```
+### Konta
 
-#### Dodanie studenta
-```json
-POST /api/students
-Authorization: Bearer {token}
-{
-  "firstName": "Jakub",
-  "lastName": "Nowicki",
-  "email": "j.nowicki@student.wsei.edu.pl",
-  "pesel": "05110912345",
-  "programCode": "INF",
-  "yearOfStudy": 2,
-  "status": 0
-}
-```
+| Email | Hasło | Rola |
+|---|---|---|
+| `admin@wsei.edu.pl` | `Admin@123!` | Admin |
+| `dziekanat@wsei.edu.pl` | `Dziekanat@123!` | Pracownik |
 
-#### Wystawienie oceny
-```json
-POST /api/students/{studentId}/grades
-Authorization: Bearer {token}
-{
-  "courseId": "...",
-  "lecturerId": "...",
-  "academicYearId": "...",
-  "value": 45,
-  "type": 0,
-  "issueDate": "2025-06-01"
-}
-```
+### Pozostałe dane
 
-#### Odświeżenie tokenu
-```json
-POST /api/auth/refresh
-{
-  "refreshToken": "nQ13JfrqAwW5xp..."
-}
-```
+6 studentów (Wiśniewski, Zając, Lewandowski, Kowalczyk, Maj, Dąbrowska),
+3 wykładowców, 6 przedmiotów, 3 kierunki (INF, ZIF, EIT),
+2 lata akademickie (2023/2024, 2024/2025) oraz 7 wystawionych ocen.
 
 ---
+
+## Walidacja
+
+FluentValidation, komunikaty po polsku, błędy jako `400` z listą pól.
+
+**Student:** imię i nazwisko wymagane (max 100 znaków), poprawny e-mail,
+PESEL dokładnie 11 cyfr, kod kierunku wymagany, rok studiów 1–5.
+
+**Ocena:** identyfikatory przedmiotu, wykładowcy i roku wymagane;
+wartość wyłącznie ze zbioru `20, 30, 35, 40, 45, 50` (czyli 2.0–5.0);
+data wystawienia wymagana i nie może być przyszła.
 
 ### Słowniki wartości
 
-**Status studenta (`status`):**
-| Wartość | Znaczenie |
-|---|---|
-| `0` | Aktywny |
-| `1` | Zawieszony |
-| `2` | Absolwent |
-| `3` | Skreślony |
+**Status studenta:** `0` aktywny, `1` zawieszony, `2` absolwent, `3` skreślony
 
-**Wartość oceny (`value`):** `20`, `30`, `35`, `40`, `45`, `50`
-(inne wartości, np. 37 lub 1.5, zostaną odrzucone z błędem 400)
-
-**Typ oceny (`type`):**
-| Wartość | Znaczenie |
-|---|---|
-| `0` | Egzamin |
-| `1` | Zaliczenie |
-| `2` | Zaliczenie z oceną |
-
----
-
-## Walidacja danych
-
-Walidacja realizowana przez **FluentValidation** z polskimi komunikatami błędów.
-
-### Student – reguły walidacji
-- `firstName`, `lastName` — wymagane, max 100 znaków
-- `email` — wymagany, poprawny format adresu e-mail
-- `pesel` — wymagany, dokładnie 11 cyfr
-- `programCode` — wymagany
-- `yearOfStudy` — wartość od 1 do 5
-
-### Ocena – reguły walidacji
-- `courseId`, `lecturerId`, `academicYearId` — wymagane, muszą istnieć w bazie
-- `value` — musi być jedną z dozwolonych wartości: 20, 30, 35, 40, 45, 50
-- `issueDate` — wymagana, nie może być datą przyszłą
-
-Błędy walidacji zwracane są jako HTTP **400 Bad Request** z listą komunikatów dla każdego pola.
+**Typ oceny:** `0` egzamin, `1` zaliczenie, `2` zaliczenie z oceną
 
 ---
 
 ## Testy
 
-Projekt zawiera **18 testów integracyjnych** uruchamianych za pomocą `WebApplicationFactory` — testują prawdziwą aplikację z bazą SQLite in-memory.
+**43 testy, wszystkie przechodzą.**
 
-### Testy autoryzacji (AuthIntegrationTests)
-- Rejestracja z poprawnymi danymi zwraca tokeny
-- Logowanie z poprawnymi danymi zwraca tokeny
-- Logowanie z błędnymi danymi zwraca błąd
-- Odświeżenie tokenu zwraca nowy zestaw tokenów
+| Klasa | Liczba | Zakres |
+|---|---|---|
+| `GradesIntegrationTests` | 11 | pełny cykl oceny, uprawnienia, kody błędów |
+| `DictionaryEndpointsTests` | 11 | endpointy słownikowe i egzekwowanie polityk |
+| `StudentsIntegrationTests` | 7 | CRUD studenta, autoryzacja, paginacja |
+| `AuthIntegrationTests` | 7 | rejestracja, logowanie, refresh, revoke |
+| `GenericRepositoryTest` | 4 | repozytorium generyczne (Lab 1) |
+| `MemoryQuizServiceTest` | 3 | serwis quizu (Lab 1) |
 
-### Testy studentów (StudentsIntegrationTests)
-- Odczyt listy studentów bez tokenu zwraca 200 OK
-- Dodanie studenta z tokenem zwraca 201 Created
-- Dodanie studenta bez tokenu zwraca 401 Unauthorized
-- Dodanie studenta z błędnymi danymi zwraca 400 Bad Request
-- Pobranie nieistniejącego studenta zwraca 404 Not Found
-- Edycja studenta przez innego użytkownika zwraca 403 Forbidden
-- Usunięcie studenta przez twórcę zwraca 204 No Content
-
-Wynik: ✅ **18/18 testów przechodzi**
+Testy integracyjne uruchamiają prawdziwą aplikację przez `WebApplicationFactory`
+na bazie SQLite w pamięci.
 
 ---
 
@@ -407,13 +268,29 @@ Wynik: ✅ **18/18 testów przechodzi**
 
 | Technologia | Wersja | Zastosowanie |
 |---|---|---|
-| ASP.NET Core | 9.0 | Framework webowy |
-| Entity Framework Core | 9.0 | ORM, migracje bazy danych |
-| SQLite | — | Baza danych |
-| ASP.NET Core Identity | 9.0 | Zarządzanie użytkownikami i rolami |
-| JWT Bearer | 9.0 | Autoryzacja tokenowa |
-| FluentValidation | 11.3 | Walidacja danych wejściowych |
-| AutoMapper | 12.0 | Mapowanie encji na DTO |
-| Swashbuckle (Swagger) | 6.9 | Dokumentacja i testowanie API |
-| xUnit | 2.4 | Framework testowy |
-| WebApplicationFactory | 9.0 | Testy integracyjne |
+| ASP.NET Core | 9.0 | framework webowy |
+| Entity Framework Core | 9.0 | ORM, migracje |
+| SQLite | — | baza danych |
+| ASP.NET Core Identity | 9.0 | użytkownicy i role |
+| JWT Bearer | 9.0 | autoryzacja tokenowa |
+| FluentValidation | 11.3 | walidacja |
+| AutoMapper | 12.0 | mapowanie encji na DTO |
+| Swashbuckle | 6.9 | Swagger |
+| xUnit | 2.4 | testy |
+
+---
+
+## Mapowanie na laboratoria
+
+| Laboratorium | Realizacja |
+|---|---|
+| Lab 1 — Czysta architektura | podział na warstwy, RazorPages quizu w `Web/Pages/Quiz` |
+| Lab 2 — encje, DTO, repozytoria | model domenowy, `IGenericRepository`, `PagedResult`, repozytoria in-memory |
+| Lab 3 — mapowanie, UoW, serwisy | `IUniversityUnitOfWork` z transakcjami, `StudentService`, `StudentsController` |
+| Lab 4 — walidacja, AutoMapper | walidatory FluentValidation, profil AutoMapper, endpointy GET/POST/PUT |
+| Lab 5 — oceny | wystawianie, odczyt i edycja ocen, wyjątki domenowe, `ProblemDetailsExceptionHandler` |
+| Lab 6 — EF Core + Identity | `UniversityDbContext`, repozytoria EF, migracje, seeder, role |
+| Lab 7 — JWT | `AuthService`, refresh token, `revoke`, polityki `AppPolicies` |
+| Lab 8 — testy integracyjne | `CustomWebApplicationFactory`, 36 testów integracyjnych |
+
+**Nie zrealizowane:** MongoDB, RabbitMQ + Docker, SignalR, gRPC.

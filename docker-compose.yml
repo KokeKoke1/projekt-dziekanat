@@ -1,0 +1,63 @@
+﻿# Infrastruktura pomocnicza dla projektu Dziekanat.
+#
+# Samo API dziala BEZ tego pliku - RabbitMQ i MongoDB sa domyslnie wylaczone
+# w appsettings.json. Docker jest potrzebny dopiero, gdy chcesz zobaczyc
+# kolejke statystyk i archiwum ocen.
+#
+#   docker compose up -d
+#   docker compose ps
+#   docker compose down          # zatrzymanie
+#   docker compose down -v       # zatrzymanie i skasowanie danych
+#
+# Po uruchomieniu wlacz integracje w Web/appsettings.json:
+#   "RabbitMq": { "Enabled": true }
+#   "MongoDb":  { "Enabled": true }
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: dziekanat-rabbitmq
+    hostname: dziekanat-rabbitmq
+    ports:
+      - "5672:5672"     # protokol AMQP - tedy laczy sie API i worker
+      - "15672:15672"   # panel webowy - http://localhost:15672 (guest/guest)
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mongo:
+    image: mongo:7
+    container_name: dziekanat-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Podglad zawartosci MongoDB w przegladarce - http://localhost:8081
+  mongo-express:
+    image: mongo-express:1.0.2
+    container_name: dziekanat-mongo-express
+    ports:
+      - "8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://mongo:27017
+      ME_CONFIG_BASICAUTH: "false"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+volumes:
+  rabbitmq-data:
+  mongo-data:

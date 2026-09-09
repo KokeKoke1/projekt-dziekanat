@@ -3,6 +3,11 @@ using Infrastructure.Memory.Repositories.University;
 
 namespace Infrastructure.Memory;
 
+/// Wariant Unit of Work trzymany w pamieci (Lab 3).
+///
+/// SaveChangesAsync jest no-opem, bo repozytoria in-memory modyfikuja swoje
+/// slowniki od razu. Kontrakt pozostaje ten sam, wiec serwisy dzialaja bez zmian
+/// zarowno na EF, jak i tutaj.
 public class UniversityUnitOfWork : IUniversityUnitOfWork
 {
     public UniversityUnitOfWork()

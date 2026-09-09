@@ -26,7 +26,7 @@ public class AcademicYearService : IAcademicYearService
     {
         var year = new AcademicYear { Name = dto.Name, StartYear = dto.StartYear, EndYear = dto.EndYear };
 
-        _uow.AcademicYears.Add(year);
+        await _uow.AcademicYears.AddAsync(year);
         await _uow.SaveChangesAsync();
         return ToDto(year);
     }
@@ -56,7 +56,7 @@ public class DegreeProgramService : IDegreeProgramService
     {
         var program = new DegreeProgram { Name = dto.Name, Code = dto.Code };
 
-        _uow.DegreePrograms.Add(program);
+        await _uow.DegreePrograms.AddAsync(program);
         await _uow.SaveChangesAsync();
         return ToDto(program);
     }

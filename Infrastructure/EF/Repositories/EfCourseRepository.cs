@@ -3,7 +3,7 @@ using ApplicationCore.Models.University;
 
 namespace Infrastructure.EF.Repositories;
 
-public class EfCourseRepository : EfGenericRepository<Course, Guid>, ICourseRepository
+public class EfCourseRepository : EfGenericRepository<Course>, ICourseRepository
 {
     public EfCourseRepository(UniversityDbContext db) : base(db) { }
 }

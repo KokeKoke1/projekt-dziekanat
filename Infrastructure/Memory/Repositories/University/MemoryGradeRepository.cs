@@ -3,7 +3,7 @@ using ApplicationCore.Models.University;
 
 namespace Infrastructure.Memory.Repositories.University;
 
-public class MemoryGradeRepository : MemoryGenericRepository<Grade, Guid>, IGradeRepository
+public class MemoryGradeRepository : MemoryGenericRepository<Grade>, IGradeRepository
 {
     private readonly ICourseRepository? _courses;
     private readonly ILecturerRepository? _lecturers;
@@ -23,10 +23,10 @@ public class MemoryGradeRepository : MemoryGenericRepository<Grade, Guid>, IGrad
         _years = years;
     }
 
-    public Task<List<Grade>> FindByStudentIdAsync(Guid studentId) =>
-        Task.FromResult(FindAll().Where(g => g.StudentId == studentId).ToList());
+    public async Task<IReadOnlyList<Grade>> FindByStudentIdAsync(Guid studentId) =>
+        (await FindAllAsync()).Where(g => g.StudentId == studentId).ToList();
 
-    public async Task<List<Grade>> FindByStudentIdWithDetailsAsync(Guid studentId)
+    public async Task<IReadOnlyList<Grade>> FindByStudentIdWithDetailsAsync(Guid studentId)
     {
         var grades = await FindByStudentIdAsync(studentId);
         foreach (var grade in grades) await LoadDetailsAsync(grade);

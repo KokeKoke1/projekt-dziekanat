@@ -3,8 +3,8 @@ using ApplicationCore.Models.University;
 
 namespace ApplicationCore.Interfaces.University;
 
-public interface ILecturerRepository : IGenericRepository<Lecturer, Guid>
+public interface ILecturerRepository : IGenericRepositoryAsync<Lecturer>
 {
-    Task<List<Lecturer>> FindByFacultyAsync(string faculty);
-    Task<List<Lecturer>> FindByTitleAsync(string title);
+    Task<IReadOnlyList<Lecturer>> FindByFacultyAsync(string faculty);
+    Task<IReadOnlyList<Lecturer>> FindByTitleAsync(string title);
 }

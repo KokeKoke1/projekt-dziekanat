@@ -3,6 +3,6 @@ using ApplicationCore.Models.University;
 
 namespace ApplicationCore.Interfaces.University;
 
-public interface IAcademicYearRepository : IGenericRepository<AcademicYear, Guid>
+public interface IAcademicYearRepository : IGenericRepositoryAsync<AcademicYear>
 {
 }

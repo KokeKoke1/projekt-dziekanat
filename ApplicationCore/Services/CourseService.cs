@@ -26,7 +26,7 @@ public class CourseService : ICourseService
     {
         var course = new Course { Name = dto.Name, Code = dto.Code, Ects = dto.Ects };
 
-        _uow.Courses.Add(course);
+        await _uow.Courses.AddAsync(course);
         await _uow.SaveChangesAsync();
         return ToDto(course);
     }
@@ -40,7 +40,7 @@ public class CourseService : ICourseService
         course.Code = dto.Code;
         course.Ects = dto.Ects;
 
-        _uow.Courses.Update(id, course);
+        await _uow.Courses.UpdateAsync(course);
         await _uow.SaveChangesAsync();
         return ToDto(course);
     }
@@ -49,7 +49,7 @@ public class CourseService : ICourseService
     {
         if (await _uow.Courses.FindByIdAsync(id) is null) return false;
 
-        _uow.Courses.RemoveById(id);
+        await _uow.Courses.RemoveByIdAsync(id);
         await _uow.SaveChangesAsync();
         return true;
     }

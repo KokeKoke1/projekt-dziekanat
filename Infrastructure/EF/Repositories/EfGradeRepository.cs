@@ -4,15 +4,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.EF.Repositories;
 
-public class EfGradeRepository : EfGenericRepository<Grade, Guid>, IGradeRepository
+public class EfGradeRepository : EfGenericRepository<Grade>, IGradeRepository
 {
     public EfGradeRepository(UniversityDbContext db) : base(db) { }
 
-    public Task<List<Grade>> FindByStudentIdAsync(Guid studentId) =>
-        _set.Where(g => g.StudentId == studentId).ToListAsync();
+    public async Task<IReadOnlyList<Grade>> FindByStudentIdAsync(Guid studentId) =>
+        await _set.Where(g => g.StudentId == studentId).ToListAsync();
 
-    public Task<List<Grade>> FindByStudentIdWithDetailsAsync(Guid studentId) =>
-        WithDetails().Where(g => g.StudentId == studentId).ToListAsync();
+    public async Task<IReadOnlyList<Grade>> FindByStudentIdWithDetailsAsync(Guid studentId) =>
+        await WithDetails().Where(g => g.StudentId == studentId).ToListAsync();
 
     public Task<Grade?> FindByIdWithDetailsAsync(Guid id) =>
         WithDetails().FirstOrDefaultAsync(g => g.Id == id);

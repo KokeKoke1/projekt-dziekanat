@@ -3,7 +3,7 @@ using ApplicationCore.Models.University;
 
 namespace Infrastructure.EF.Repositories;
 
-public class EfDegreeProgramRepository : EfGenericRepository<DegreeProgram, Guid>, IDegreeProgramRepository
+public class EfDegreeProgramRepository : EfGenericRepository<DegreeProgram>, IDegreeProgramRepository
 {
     public EfDegreeProgramRepository(UniversityDbContext db) : base(db) { }
 }

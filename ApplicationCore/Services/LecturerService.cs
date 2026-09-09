@@ -34,7 +34,7 @@ public class LecturerService : ILecturerService
             Faculty = dto.Faculty
         };
 
-        _uow.Lecturers.Add(lecturer);
+        await _uow.Lecturers.AddAsync(lecturer);
         await _uow.SaveChangesAsync();
         return ToDetail(lecturer);
     }
@@ -50,7 +50,7 @@ public class LecturerService : ILecturerService
         lecturer.Email = dto.Email;
         lecturer.Faculty = dto.Faculty;
 
-        _uow.Lecturers.Update(id, lecturer);
+        await _uow.Lecturers.UpdateAsync(lecturer);
         await _uow.SaveChangesAsync();
         return ToDetail(lecturer);
     }
@@ -59,7 +59,7 @@ public class LecturerService : ILecturerService
     {
         if (await _uow.Lecturers.FindByIdAsync(id) is null) return false;
 
-        _uow.Lecturers.RemoveById(id);
+        await _uow.Lecturers.RemoveByIdAsync(id);
         await _uow.SaveChangesAsync();
         return true;
     }

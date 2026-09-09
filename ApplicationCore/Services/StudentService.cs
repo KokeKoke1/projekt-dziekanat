@@ -23,8 +23,9 @@ public class StudentService : IStudentService
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 10;
 
-        var (items, total) = await _uow.Students.FindPagedAsync(page, pageSize);
-        return new PagedResultDto<StudentSummaryDto>(items.Select(ToSummary).ToList(), total, page, pageSize);
+        var paged = await _uow.Students.FindPagedAsync(page, pageSize);
+        return new PagedResultDto<StudentSummaryDto>(
+            paged.Items.Select(ToSummary).ToList(), paged.TotalCount, paged.Page, paged.PageSize);
     }
 
     public async Task<StudentDetailDto?> GetByIdAsync(Guid id)
@@ -51,7 +52,7 @@ public class StudentService : IStudentService
             CreatedByUserId = userId
         };
 
-        _uow.Students.Add(student);
+        await _uow.Students.AddAsync(student);
         await _uow.SaveChangesAsync();
         return ToSummary(student);
     }
@@ -72,7 +73,7 @@ public class StudentService : IStudentService
         student.Status = dto.Status;
         student.DegreeProgramId = await ResolveDegreeProgramIdAsync(dto.ProgramCode) ?? student.DegreeProgramId;
 
-        _uow.Students.Update(id, student);
+        await _uow.Students.UpdateAsync(student);
         await _uow.SaveChangesAsync();
         return ToSummary(student);
     }
@@ -84,7 +85,7 @@ public class StudentService : IStudentService
 
         EnsureCanModify(student.CreatedByUserId, userId, isAdmin, "studenta");
 
-        _uow.Students.RemoveById(id);
+        await _uow.Students.RemoveByIdAsync(id);
         await _uow.SaveChangesAsync();
         return true;
     }
@@ -112,7 +113,7 @@ public class StudentService : IStudentService
             CreatedByUserId = userId
         };
 
-        _uow.Grades.Add(grade);
+        await _uow.Grades.AddAsync(grade);
         await _uow.SaveChangesAsync();
 
         // Powiadomienie po zatwierdzeniu zapisu - ocena jest juz trwala,
@@ -145,7 +146,7 @@ public class StudentService : IStudentService
         grade.Type = dto.Type;
         grade.IssueDate = dto.IssueDate;
 
-        _uow.Grades.Update(gradeId, grade);
+        await _uow.Grades.UpdateAsync(grade);
         await _uow.SaveChangesAsync();
 
         var saved = await _uow.Grades.FindByIdWithDetailsAsync(gradeId);

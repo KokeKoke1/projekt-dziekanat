@@ -3,6 +3,6 @@ using ApplicationCore.Models.University;
 
 namespace Infrastructure.Memory.Repositories.University;
 
-public class MemoryCourseRepository : MemoryGenericRepository<Course, Guid>, ICourseRepository
+public class MemoryCourseRepository : MemoryGenericRepository<Course>, ICourseRepository
 {
 }

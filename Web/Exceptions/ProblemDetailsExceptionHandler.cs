@@ -2,7 +2,7 @@ using ApplicationCore.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
-namespace BackendLab01.Exceptions;
+namespace Dziekanat.Exceptions;
 
 public class ProblemDetailsExceptionHandler : IExceptionHandler
 {

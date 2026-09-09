@@ -2,7 +2,7 @@ using ApplicationCore.Events;
 using ApplicationCore.Interfaces.Messaging;
 using Microsoft.AspNetCore.SignalR;
 
-namespace BackendLab01.Hubs;
+namespace Dziekanat.Hubs;
 
 /// Rozsyla zdarzenie o wystawionej ocenie przez SignalR:
 /// wszystkim podlaczonym oraz - osobno - subskrybentom danego studenta.

@@ -2,7 +2,7 @@ using ApplicationCore.DTOs.University;
 using ApplicationCore.Models.University;
 using AutoMapper;
 
-namespace BackendLab01.Mapper;
+namespace Dziekanat.Mapper;
 
 public class UniversityMappingProfile : Profile
 {

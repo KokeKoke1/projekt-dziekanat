@@ -2,7 +2,7 @@ using ApplicationCore.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
-namespace BackendLab01.Hubs;
+namespace Dziekanat.Hubs;
 
 /// Hub powiadomien o ocenach.
 ///

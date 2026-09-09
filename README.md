@@ -86,17 +86,21 @@ ApplicationCore/          rdzeń — bez zależności od frameworków webowych
 │   DTOs/                 obiekty transferu danych
 │   Interfaces/           kontrakty repozytoriów i serwisów
 │   Services/             logika aplikacyjna (StudentService, LecturerService, ...)
+│   Commons/              IGenericRepositoryAsync, PagedResult, Specification
+│   Models/Identity/      ISystemUser — kontrakt konta widziany przez rdzeń
 │   Validators/           reguły FluentValidation
 │   Exceptions/           wyjątki domenowe
 │   Auth/                 nazwy ról i polityk autoryzacji
+│   Module/               rejestracja walidatorów w DI
 
 Infrastructure/           implementacje zależności zewnętrznych
 │   EF/                   DbContext, repozytoria EF Core, Unit of Work, seeder, migracje
 │   Memory/               repozytoria in-memory (alternatywna implementacja tych samych interfejsów)
 │   Messaging/            publikacja zdarzeń do RabbitMQ
 │   Mongo/                archiwum ocen w MongoDB
-│   Identity/             ApplicationUser, RefreshToken
+│   Identity/             AppUser, AppRole, RefreshToken
 │   Security/             AuthService, JwtSettings
+│   UniversityInfrastructureModule.cs — AddUniversityEfModule / AddJwt / ...
 
 Web/                      warstwa prezentacji (ASP.NET Core)
 │   Controllers/          Students, Auth, Lecturers, Courses, AcademicYears, DegreePrograms
@@ -114,14 +118,43 @@ UnitTest/                 testy jednostkowe i integracyjne
 
 ### Repository + Unit of Work
 
+Kontraktem repozytoriów dziekanatu jest `IGenericRepositoryAsync<T>` — jeden
+parametr typu, bo wszystkie encje dziedziczą po `EntityBase` i mają klucz `Guid`.
+Starsze `IGenericRepository<T, K>` obsługuje quiz z Laboratorium 1, gdzie klucze
+są liczbami całkowitymi.
+
 Repozytoria **wyłącznie śledzą** zmiany — nie zapisują ich. Jedynym miejscem
 zatwierdzającym jest `IUniversityUnitOfWork.SaveChangesAsync()`. Dzięki temu
 operacja dotykająca kilku repozytoriów trafia do bazy jako jeden zapis,
 a `BeginTransactionAsync` / `CommitTransactionAsync` / `RollbackTransactionAsync`
 mają realne znaczenie.
 
-Metody `Add` / `Update` / `RemoveById` są synchroniczne celowo: w EF Core operują
-tylko na change trackerze w pamięci i nie mają odpowiedników asynchronicznych.
+Metody `AddAsync` / `UpdateAsync` / `RemoveByIdAsync` są asynchroniczne, bo
+implementacja może potrzebować odczytu (usuwanie musi najpierw odnaleźć encję),
+ale **same nie zapisują** — commit należy do Unit of Work.
+
+### Moduły DI
+
+Aplikację składa się z modułów, zamiast wyliczać kilkadziesiąt rejestracji
+w `Program.cs`:
+
+| Metoda | Co rejestruje |
+|---|---|
+| `AddUniversityEfModule` | EF Core, Identity, repozytoria, Unit of Work, serwisy, seeder |
+| `AddUniversityMemoryModule` | te same interfejsy w wariancie in-memory |
+| `AddUniversityJwt` | uwierzytelnianie JWT i polityki autoryzacji |
+| `AddUniversityMessaging` | RabbitMQ i MongoDB (jeśli włączone) |
+| `AddStudentsModule` | walidatory FluentValidation |
+
+### Konto użytkownika
+
+Rdzeń widzi konto przez `ISystemUser` i nie zna ASP.NET Identity. Implementacja
+`AppUser` leży w `Infrastructure` i dziedziczy po `IdentityUser`.
+
+Metody `Activate()` i `Deactivate()` pilnują poprawności przejścia stanu —
+nie da się aktywować konta zablokowanego ani dezaktywować już nieaktywnego.
+Konto w stanie innym niż `Active` nie dostaje tokenu przy logowaniu, mimo
+poprawnego hasła.
 
 ### Specification
 
@@ -382,7 +415,20 @@ data wystawienia wymagana i nie może być przyszła.
 
 ## Testy
 
-**55 testów, wszystkie przechodzą.**
+**102 testy, wszystkie przechodzą.**
+
+### Jednostkowe (54)
+
+| Klasa | Liczba | Zakres |
+|---|---|---|
+| `GradeExtensionsTest` | 17 | skala ocen, `Parse`, `PolishName`, odrzucanie 3.75 i 7 |
+| `StudentServiceTest` | 12 | logika serwisu na repozytoriach in-memory, bez bazy |
+| `AppUserTest` | 9 | przejścia stanu konta: `Activate` / `Deactivate` |
+| `MemoryGenericRepositoryTest` | 9 | kontrakt `IGenericRepositoryAsync` (Lab 2, zad. 5) |
+| `GenericRepositoryTest` | 4 | repozytorium generyczne quizu (Lab 1) |
+| `MemoryQuizServiceTest` | 3 | serwis quizu (Lab 1) |
+
+### Integracyjne (48)
 
 | Klasa | Liczba | Zakres |
 |---|---|---|
@@ -391,14 +437,16 @@ data wystawienia wymagana i nie może być przyszła.
 | `StudentsIntegrationTests` | 7 | CRUD studenta, autoryzacja, paginacja |
 | `AuthIntegrationTests` | 7 | rejestracja, logowanie, refresh, revoke |
 | `GrpcStudentsServiceTests` | 6 | usługa gRPC, kody `NotFound` / `InvalidArgument` |
-| `GenericRepositoryTest` | 4 | repozytorium generyczne (Lab 1) |
 | `GradeArchiveTests` | 4 | zachowanie przy wyłączonym MongoDB i RabbitMQ |
-| `MemoryQuizServiceTest` | 3 | serwis quizu (Lab 1) |
 | `SignalRGradesHubTests` | 2 | powiadomienia na żywo, subskrypcja studenta |
 
 Testy integracyjne uruchamiają prawdziwą aplikację przez `WebApplicationFactory`
 na bazie SQLite w pamięci. Testy SignalR i gRPC podpinają się pod ten sam serwer
 testowy, więc **cały zestaw przechodzi bez Dockera i bez uruchamiania aplikacji**.
+
+Testy jednostkowe nie dotykają bazy ani HTTP — działają na repozytoriach
+in-memory, co jest możliwe dzięki temu, że obie implementacje spełniają
+ten sam kontrakt.
 
 ---
 
@@ -423,12 +471,12 @@ testowy, więc **cały zestaw przechodzi bez Dockera i bez uruchamiania aplikacj
 | Laboratorium | Realizacja |
 |---|---|
 | Lab 1 — Czysta architektura | podział na warstwy, RazorPages quizu w `Web/Pages/Quiz` |
-| Lab 2 — encje, DTO, repozytoria | model domenowy, `IGenericRepository`, `PagedResult`, repozytoria in-memory |
+| Lab 2 — encje, DTO, repozytoria | model domenowy, `IGenericRepositoryAsync`, `PagedResult`, repozytoria in-memory, testy jednostkowe |
 | Lab 3 — mapowanie, UoW, serwisy | `IUniversityUnitOfWork` z transakcjami, `StudentService`, `StudentsController` |
 | Lab 4 — walidacja, AutoMapper | walidatory FluentValidation, profil AutoMapper, endpointy GET/POST/PUT |
 | Lab 5 — oceny | wystawianie, odczyt i edycja ocen, wyjątki domenowe, `ProblemDetailsExceptionHandler` |
-| Lab 6 — EF Core + Identity | `UniversityDbContext`, repozytoria EF, migracje, seeder, role |
-| Lab 7 — JWT | `AuthService`, refresh token, `revoke`, polityki `AppPolicies` |
+| Lab 6 — EF Core + Identity | `UniversityDbContext`, repozytoria EF, migracje, `ISystemUser` + `AppUser`/`AppRole`, moduły DI |
+| Lab 7 — JWT | `AuthService`, refresh token, `revoke`, polityki `AppPolicies`, `IDataSeeder` |
 | Lab 8 — testy integracyjne | `CustomWebApplicationFactory`, 48 testów integracyjnych |
 | Lab 8 — MongoDB | archiwum ocen i raporty pod `/api/v2/grades` |
 | Docker + RabbitMQ | kolejka `grade-statistics`, konsument `StatisticsWorker`, `docker-compose.yml` |

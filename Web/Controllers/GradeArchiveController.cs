@@ -3,7 +3,7 @@ using ApplicationCore.Interfaces.Messaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace BackendLab01.Controllers;
+namespace Dziekanat.Controllers;
 
 /// Model odczytowy ocen oparty na MongoDB (Lab 8 - MongoDB).
 ///

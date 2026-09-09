@@ -1,5 +1,5 @@
 ﻿using ApplicationCore.Commons.Repository;
-using BackendLab01;
+using Dziekanat;
 
 namespace ApplicationCore.Models.QuizAggregate;
 

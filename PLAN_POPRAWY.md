@@ -6,17 +6,25 @@ Dokument roboczy. Diagnoza oparta na uruchomieniu aplikacji i odpytaniu API, nie
 
 ## Status
 
-**Zrobione (etapy 0–7):** projekt uruchamia się na nowszym runtime, oceny działają,
-kody HTTP się zgadzają, Unit of Work i Specification robią to, co deklarują,
-doszły endpointy słownikowe z politykami autoryzacji i endpoint `revoke`,
-sekret JWT wyszedł z repozytorium, README opisuje stan faktyczny.
-Doszły też cztery integracje: SignalR, RabbitMQ + Docker, MongoDB i gRPC.
+**Zrobione (etapy 0–8, poza dwoma drobiazgami):** projekt uruchamia się na nowszym
+runtime, oceny działają, kody HTTP się zgadzają, Unit of Work i Specification robią
+to, co deklarują, doszły endpointy słownikowe z politykami, `revoke`, cztery
+integracje (SignalR, RabbitMQ + Docker, MongoDB, gRPC), a na końcu domknięcie
+struktury z materiałów: `ISystemUser` + `AppUser`/`AppRole`, `IDataSeeder`,
+moduły DI, `IGenericRepositoryAsync` i testy jednostkowe domeny.
 
-Testy: **55, wszystkie przechodzą** (było 18). Cały zestaw działa bez Dockera.
+Testy: **102, wszystkie przechodzą** (było 18). Cały zestaw działa bez Dockera.
 
-**Zostało:** drobiazgi z etapów 4–6 i 8 oznaczone niżej jako „ZOSTAŁO" —
-głównie `ISystemUser`/`AppRole`, `AddUniversityEfModule()`, testy jednostkowe
-domeny, rozdzielenie projektu testowego i namespace `BackendLab01`.
+**Zostało:** rozdzielenie `UnitTest` na dwa projekty (`UnitTests` / `IntegrationTests`)
+oraz zbicie 21 ostrzeżeń nullability — wszystkie w kodzie quizu z Laboratorium 1.
+
+### Uwaga do diagnozy 1.6
+
+Publiczne repozytorium kolegi, które dostało 5, ma **4 commity z jednego dnia**
+i również nie ma historii per laboratorium. Historia repozytorium najwyraźniej
+nie ważyła na ocenie — punktowała zgodność struktury z materiałami i to,
+czy aplikacja faktycznie działa. Punkt 1.6 zostawiam jako higienę, nie jako
+przyczynę oceny.
 
 ---
 
@@ -192,7 +200,7 @@ na to test integracyjny, który dziś nie istnieje.
 16. Zaimplementować `FindBySpecification` przez istniejący `EFSpecificationEvaluator`
     i użyć go w co najmniej jednym realnym zapytaniu (np. filtr studentów po kierunku i roku).
 
-### Etap 4 — zgodność ze strukturą z laboratoriów (Lab 6, Lab 7)  ⚠️ CZĘŚCIOWO
+### Etap 4 — zgodność ze strukturą z laboratoriów (Lab 6, Lab 7)  ✅ ZROBIONE
 
 17. Przenieść `MemoryStudentService` → `ApplicationCore/Services/StudentService.cs`.
     Serwis nie ma prawa siedzieć w folderze `Interfaces/`.
@@ -213,7 +221,7 @@ na to test integracyjny, który dziś nie istnieje.
 24. **ZOSTAŁO.** Dodać filtrowanie i sortowanie listy studentów (`?program=INF&year=2&status=0`),
     wykorzystując Specification z punktu 16.
 
-### Etap 6 — testy (Lab 2 z.5, Lab 8)  ⚠️ CZĘŚCIOWO
+### Etap 6 — testy (Lab 2 z.5, Lab 8)  ⚠️ CZĘŚCIOWO (zostało rozdzielenie projektu testowego)
 
 25. **ZOSTAŁO.** `UnitTest.csproj` → `Microsoft.NET.Sdk.Web` (Lab 8 wymaga tego wprost).
 26. **ZOSTAŁO.** Testy *jednostkowe* domeny dziekanatu (dodane 25 testów to testy integracyjne):

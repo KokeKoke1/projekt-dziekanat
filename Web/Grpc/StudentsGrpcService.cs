@@ -1,9 +1,8 @@
 using ApplicationCore.Interfaces.University;
 using ApplicationCore.Models.University;
-using Dziekanat.Grpc;
 using Grpc.Core;
 
-namespace BackendLab01.Grpc;
+namespace Dziekanat.Grpc;
 
 /// Implementacja uslugi gRPC dziekanatu (Lab 10).
 ///

@@ -2,7 +2,7 @@ using ApplicationCore.DTOs.Auth;
 using ApplicationCore.Interfaces.Auth;
 using Microsoft.AspNetCore.Mvc;
 
-namespace BackendLab01.Controllers;
+namespace Dziekanat.Controllers;
 
 [ApiController]
 [Route("api/auth")]

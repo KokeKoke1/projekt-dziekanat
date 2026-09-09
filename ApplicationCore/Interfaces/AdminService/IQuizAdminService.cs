@@ -1,6 +1,6 @@
 ﻿using ApplicationCore.Models.QuizAggregate;
 
-namespace BackendLab01;
+namespace Dziekanat;
 
 public interface IQuizAdminService
 {

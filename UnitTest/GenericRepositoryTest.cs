@@ -1,7 +1,7 @@
 ﻿using ApplicationCore.Commons.Repository;
 using ApplicationCore.Models.QuizAggregate;
 using ApplicationCore.Specifications;
-using BackendLab01;
+using Dziekanat;
 using Infrastructure.Memory.Generators;
 using Infrastructure.Memory.Repositories;
 

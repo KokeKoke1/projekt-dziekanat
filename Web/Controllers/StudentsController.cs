@@ -5,7 +5,7 @@ using ApplicationCore.Interfaces.University;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace BackendLab01.Controllers;
+namespace Dziekanat.Controllers;
 
 [ApiController]
 [Route("api/students")]

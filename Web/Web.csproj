@@ -3,7 +3,7 @@
     <PropertyGroup>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
-        <RootNamespace>BackendLab01</RootNamespace>
+        <RootNamespace>Dziekanat</RootNamespace>
         <TargetFramework>net9.0</TargetFramework>
         <RollForward>LatestMajor</RollForward>
         <LangVersion>12</LangVersion>

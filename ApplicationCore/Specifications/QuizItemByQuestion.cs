@@ -1,6 +1,6 @@
 ﻿using ApplicationCore.Commons.Specification;
 using ApplicationCore.Models.QuizAggregate;
-using BackendLab01;
+using Dziekanat;
 
 namespace ApplicationCore.Specifications;
 

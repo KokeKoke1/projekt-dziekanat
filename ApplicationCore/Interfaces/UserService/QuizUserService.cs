@@ -3,7 +3,7 @@ using ApplicationCore.Models;
 using ApplicationCore.Models.QuizAggregate;
 using ApplicationCore.Specifications;
 
-namespace BackendLab01;
+namespace Dziekanat;
 
 public class QuizUserService: IQuizUserService
 {

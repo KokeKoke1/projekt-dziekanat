@@ -1,6 +1,6 @@
 ﻿using ApplicationCore.Commons.Repository;
 using ApplicationCore.Models.QuizAggregate;
-using BackendLab01;
+using Dziekanat;
 
 namespace Infrastructure.Memory;
 public static class SeedData

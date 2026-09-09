@@ -1,7 +1,7 @@
 ﻿using ApplicationCore.Commons.Repository;
 using ApplicationCore.Models.QuizAggregate;
 
-namespace BackendLab01;
+namespace Dziekanat;
 
 public class QuizAdminService:IQuizAdminService
 {

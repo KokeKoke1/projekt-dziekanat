@@ -1,0 +1,8 @@
+# Normalizacja koncow linii - bez tego pliki wypakowane z archiwum na Windows
+# trafialy do repozytorium jako CRLF i kazdy z nich pokazywal sie jako zmieniony
+# w calosci, zaslaniajac prawdziwe zmiany.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.db binary

@@ -4,3 +4,11 @@ obj/
 *.user
 *.suo
 .idea/
+
+# Baza deweloperska SQLite - tworzy sie sama przy pierwszym uruchomieniu
+*.db
+*.db-wal
+*.db-shm
+
+# Artefakty systemu plikow
+.DS_Store

@@ -22,4 +22,8 @@ public static class AppPolicies
     /// Modyfikacja danych slownikowych dziekanatu (wykladowcy, przedmioty,
     /// lata akademickie, kierunki) - pracownik dziekanatu albo administrator.
     public const string StaffOrAdmin = "StaffOrAdmin";
+
+    /// Konto musi byc aktywne - dezaktywowane albo zablokowane nie przechodzi,
+    /// nawet gdy ma jeszcze wazny token.
+    public const string ActiveUser = "ActiveUser";
 }

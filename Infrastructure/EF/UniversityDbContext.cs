@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.EF;
 
-public class UniversityDbContext : IdentityDbContext<ApplicationUser>
+public class UniversityDbContext : IdentityDbContext<AppUser, AppRole, string>
 {
     public UniversityDbContext(DbContextOptions<UniversityDbContext> options) : base(options) { }
 

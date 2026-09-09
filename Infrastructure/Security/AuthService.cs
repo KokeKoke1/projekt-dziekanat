@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using ApplicationCore.Auth;
+using ApplicationCore.Models.Identity;
 using ApplicationCore.DTOs.Auth;
 using ApplicationCore.Interfaces.Auth;
 using Infrastructure.EF;
@@ -17,12 +18,12 @@ namespace Infrastructure.Security;
 
 public class AuthService : IAuthService
 {
-    private readonly UserManager<ApplicationUser> _userManager;
-    private readonly RoleManager<IdentityRole> _roleManager;
+    private readonly UserManager<AppUser> _userManager;
+    private readonly RoleManager<AppRole> _roleManager;
     private readonly UniversityDbContext _db;
     private readonly JwtSettings _jwt;
 
-    public AuthService(UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager, UniversityDbContext db, IOptions<JwtSettings> jwt)
+    public AuthService(UserManager<AppUser> userManager, RoleManager<AppRole> roleManager, UniversityDbContext db, IOptions<JwtSettings> jwt)
     {
         _userManager = userManager;
         _roleManager = roleManager;
@@ -32,12 +33,14 @@ public class AuthService : IAuthService
 
     public async Task<TokenDto> RegisterAsync(RegisterDto dto)
     {
-        var user = new ApplicationUser
+        var user = new AppUser
         {
             UserName = dto.Email,
             Email = dto.Email,
             FirstName = dto.FirstName,
-            LastName = dto.LastName
+            LastName = dto.LastName,
+            Department = "Studenci",
+            Status = SystemUserStatus.Active
         };
 
         var result = await _userManager.CreateAsync(user, dto.Password);
@@ -45,7 +48,7 @@ public class AuthService : IAuthService
             throw new InvalidOperationException(string.Join(", ", result.Errors.Select(e => e.Description)));
 
         if (!await _roleManager.RoleExistsAsync(AppRoles.User))
-            await _roleManager.CreateAsync(new IdentityRole(AppRoles.User));
+            await _roleManager.CreateAsync(new AppRole(AppRoles.User));
 
         await _userManager.AddToRoleAsync(user, AppRoles.User);
         return await GenerateTokensAsync(user);
@@ -58,6 +61,13 @@ public class AuthService : IAuthService
 
         if (!await _userManager.CheckPasswordAsync(user, dto.Password))
             throw new UnauthorizedAccessException("Nieprawidłowy email lub hasło.");
+
+        // Konto dezaktywowane lub zablokowane nie dostaje tokenu, mimo poprawnego hasla.
+        if (user.Status != SystemUserStatus.Active)
+            throw new UnauthorizedAccessException($"Konto jest w stanie {user.Status} i nie może się zalogować.");
+
+        user.RegisterLogin();
+        await _userManager.UpdateAsync(user);
 
         return await GenerateTokensAsync(user);
     }
@@ -90,14 +100,16 @@ public class AuthService : IAuthService
         await _db.SaveChangesAsync();
     }
 
-    private async Task<TokenDto> GenerateTokensAsync(ApplicationUser user)
+    private async Task<TokenDto> GenerateTokensAsync(AppUser user)
     {
         var roles = await _userManager.GetRolesAsync(user);
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id),
             new(ClaimTypes.Email, user.Email!),
-            new(ClaimTypes.Name, user.FullName)
+            new(ClaimTypes.Name, user.FullName),
+            new("status", user.Status.ToString()),
+            new("department", user.Department)
         };
         claims.AddRange(roles.Select(r => new Claim(ClaimTypes.Role, r)));
 

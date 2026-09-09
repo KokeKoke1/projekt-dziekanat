@@ -1,4 +1,6 @@
 using ApplicationCore.Auth;
+using ApplicationCore.Interfaces.Identity;
+using ApplicationCore.Models.Identity;
 using ApplicationCore.Models.University;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -6,25 +8,25 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.EF;
 
-public class UniversitySeeder
+public class UniversitySeeder : IDataSeeder
 {
     private readonly UniversityDbContext _db;
-    private readonly UserManager<ApplicationUser> _userManager;
-    private readonly RoleManager<IdentityRole> _roleManager;
+    private readonly UserManager<AppUser> _userManager;
+    private readonly RoleManager<AppRole> _roleManager;
 
-    public UniversitySeeder(UniversityDbContext db, UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager)
+    public UniversitySeeder(UniversityDbContext db, UserManager<AppUser> userManager, RoleManager<AppRole> roleManager)
     {
         _db = db;
         _userManager = userManager;
         _roleManager = roleManager;
     }
 
-    public async Task SeedAsync()
+    public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         if (_db.Database.IsRelational())
-            await _db.Database.MigrateAsync();
+            await _db.Database.MigrateAsync(cancellationToken);
         else
-            await _db.Database.EnsureCreatedAsync();
+            await _db.Database.EnsureCreatedAsync(cancellationToken);
 
         await SeedRolesAsync();
         await SeedUsersAsync();
@@ -33,10 +35,17 @@ public class UniversitySeeder
 
     private async Task SeedRolesAsync()
     {
+        var descriptions = new Dictionary<string, string>
+        {
+            [AppRoles.Admin] = "Pełne uprawnienia, w tym usuwanie danych słownikowych.",
+            [AppRoles.Staff] = "Pracownik dziekanatu - prowadzi dane słownikowe uczelni.",
+            [AppRoles.User]  = "Konto podstawowe nadawane przy rejestracji."
+        };
+
         foreach (var role in AppRoles.All)
         {
             if (!await _roleManager.RoleExistsAsync(role))
-                await _roleManager.CreateAsync(new IdentityRole(role));
+                await _roleManager.CreateAsync(new AppRole(role, descriptions.GetValueOrDefault(role)));
         }
     }
 
@@ -44,14 +53,26 @@ public class UniversitySeeder
     {
         if (await _userManager.FindByEmailAsync("admin@wsei.edu.pl") == null)
         {
-            var admin = new ApplicationUser { UserName = "admin@wsei.edu.pl", Email = "admin@wsei.edu.pl", FirstName = "Admin", LastName = "WSEI", EmailConfirmed = true };
+            var admin = new AppUser
+            {
+                UserName = "admin@wsei.edu.pl", Email = "admin@wsei.edu.pl",
+                FirstName = "Admin", LastName = "WSEI",
+                Department = "Rektorat", Status = SystemUserStatus.Active,
+                EmailConfirmed = true
+            };
             await _userManager.CreateAsync(admin, "Admin@123!");
             await _userManager.AddToRoleAsync(admin, AppRoles.Admin);
         }
 
         if (await _userManager.FindByEmailAsync("dziekanat@wsei.edu.pl") == null)
         {
-            var pracownik = new ApplicationUser { UserName = "dziekanat@wsei.edu.pl", Email = "dziekanat@wsei.edu.pl", FirstName = "Pracownik", LastName = "Dziekanatu", EmailConfirmed = true };
+            var pracownik = new AppUser
+            {
+                UserName = "dziekanat@wsei.edu.pl", Email = "dziekanat@wsei.edu.pl",
+                FirstName = "Pracownik", LastName = "Dziekanatu",
+                Department = "Dziekanat", Status = SystemUserStatus.Active,
+                EmailConfirmed = true
+            };
             await _userManager.CreateAsync(pracownik, "Dziekanat@123!");
             await _userManager.AddToRoleAsync(pracownik, AppRoles.Staff);
         }

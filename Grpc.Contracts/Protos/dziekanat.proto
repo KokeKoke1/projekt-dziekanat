@@ -1,0 +1,61 @@
+syntax = "proto3";
+
+option csharp_namespace = "Dziekanat.Grpc";
+
+package dziekanat;
+
+// Usluga gRPC dziekanatu (Lab 10).
+//
+// Odpowiednik czesci REST-owego API po HTTP/2 z kontraktem binarnym -
+// przeznaczona do komunikacji miedzy uslugami, nie dla przegladarki.
+service StudentsService {
+  rpc GetStudent (StudentRequest) returns (StudentReply);
+  rpc ListStudents (ListStudentsRequest) returns (ListStudentsReply);
+  rpc GetGrades (StudentRequest) returns (GradesReply);
+}
+
+message StudentRequest {
+  string student_id = 1;
+}
+
+message ListStudentsRequest {
+  int32 page = 1;
+  int32 size = 2;
+}
+
+message StudentReply {
+  string id = 1;
+  string first_name = 2;
+  string last_name = 3;
+  string email = 4;
+  string program_code = 5;
+  int32 year_of_study = 6;
+  string status = 7;
+}
+
+message ListStudentsReply {
+  repeated StudentReply students = 1;
+  int32 total_count = 2;
+  int32 page = 3;
+  int32 size = 4;
+}
+
+message GradeReply {
+  string grade_id = 1;
+  string course_name = 2;
+  string lecturer_name = 3;
+  string academic_year = 4;
+  // Ocena w skali 2.0 - 5.0
+  double value = 5;
+  // Slowny odpowiednik oceny, np. "bardzo dobry"
+  string value_name = 6;
+  string type = 7;
+  string issue_date = 8;
+}
+
+message GradesReply {
+  string student_id = 1;
+  string student_name = 2;
+  repeated GradeReply grades = 3;
+  double average = 4;
+}

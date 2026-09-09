@@ -1,46 +1,16 @@
-using System.Text;
-using ApplicationCore.Auth;
-using ApplicationCore.Interfaces.Auth;
+using ApplicationCore.Interfaces.Identity;
 using ApplicationCore.Interfaces.Messaging;
-using ApplicationCore.Interfaces.University;
-using ApplicationCore.Services;
-using BackendLab01.Grpc;
-using BackendLab01.Hubs;
-using Infrastructure.Messaging;
-using Infrastructure.Mongo;
-using ApplicationCore.Validators;
-using BackendLab01;
-using BackendLab01.Exceptions;
-using FluentValidation;
-using FluentValidation.AspNetCore;
-using Infrastructure.EF;
-using Infrastructure.Identity;
+using ApplicationCore.Module;
+using Dziekanat.Exceptions;
+using Dziekanat.Grpc;
+using Dziekanat.Hubs;
+using Infrastructure;
 using Infrastructure.Security;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// EF Core + SQLite
-builder.Services.AddDbContext<UniversityDbContext>(opt =>
-    opt.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
-
-// Identity
-builder.Services.AddIdentity<ApplicationUser, IdentityRole>(opt =>
-{
-    opt.Password.RequireDigit = true;
-    opt.Password.RequireLowercase = true;
-    opt.Password.RequireUppercase = true;
-    opt.Password.RequireNonAlphanumeric = true;
-    opt.Password.RequiredLength = 8;
-})
-.AddEntityFrameworkStores<UniversityDbContext>()
-.AddDefaultTokenProviders();
-
-// JWT
+// --- konfiguracja JWT ---
 var jwtSection = builder.Configuration.GetSection("JwtSettings");
 builder.Services.Configure<JwtSettings>(jwtSection);
 var jwtSettings = jwtSection.Get<JwtSettings>()!;
@@ -54,97 +24,28 @@ if (string.IsNullOrWhiteSpace(jwtSettings.SecretKey) || jwtSettings.SecretKey.Le
         "Ustaw zmienna srodowiskowa JwtSettings__SecretKey albo uzyj 'dotnet user-secrets'.");
 }
 
-builder.Services.AddAuthentication(opt =>
-{
-    opt.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    opt.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-})
-.AddJwtBearer(opt =>
-{
-    opt.TokenValidationParameters = new TokenValidationParameters
-    {
-        ValidateIssuer = true,
-        ValidateAudience = true,
-        ValidateLifetime = true,
-        ValidateIssuerSigningKey = true,
-        ValidIssuer = jwtSettings.Issuer,
-        ValidAudience = jwtSettings.Audience,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey))
-    };
-});
+// --- moduly aplikacji (Lab 6) ---
+builder.Services.AddUniversityEfModule(builder.Configuration);   // EF Core, Identity, repozytoria, serwisy
+builder.Services.AddUniversityJwt(jwtSettings);                  // uwierzytelnianie i polityki
+builder.Services.AddUniversityMessaging(builder.Configuration);  // RabbitMQ, MongoDB
+builder.Services.AddStudentsModule();                            // walidatory FluentValidation
 
-builder.Services.AddAuthorization(opt =>
-{
-    opt.AddPolicy(AppPolicies.AdminOnly, p => p.RequireRole(AppRoles.Admin));
-    opt.AddPolicy(AppPolicies.StaffOrAdmin, p => p.RequireRole(AppRoles.Admin, AppRoles.Staff));
-});
-
-// App services
-builder.Services.AddScoped<IUniversityUnitOfWork, EfUniversityUnitOfWork>();
-builder.Services.AddScoped<IStudentService, StudentService>();
-builder.Services.AddScoped<ILecturerService, LecturerService>();
-builder.Services.AddScoped<ICourseService, CourseService>();
-builder.Services.AddScoped<IAcademicYearService, AcademicYearService>();
-builder.Services.AddScoped<IDegreeProgramService, DegreeProgramService>();
-builder.Services.AddScoped<IAuthService, AuthService>();
-builder.Services.AddScoped<UniversitySeeder>();
-
-// Powiadomienia o wystawionych ocenach.
-// StudentService zna tylko IGradeEventPublisher; kanaly sa doklejane tutaj,
-// a Composite rozsyla zdarzenie do wszystkich wlaczonych.
-builder.Services.Configure<RabbitMqSettings>(
-    builder.Configuration.GetSection(RabbitMqSettings.SectionName));
-
+// SignalR nalezy do warstwy webowej, wiec rejestrujemy go tutaj,
+// a nie w module infrastruktury.
 builder.Services.AddSignalR();
 builder.Services.AddScoped<IGradeNotificationChannel, SignalRGradeNotifier>();
 
-var rabbitEnabled = builder.Configuration
-    .GetSection(RabbitMqSettings.SectionName).GetValue<bool>("Enabled");
-
-if (rabbitEnabled)
-{
-    // Singleton - polaczenie z brokerem jest podtrzymywane miedzy zadaniami.
-    builder.Services.AddSingleton<IGradeNotificationChannel, RabbitMqGradeEventPublisher>();
-}
-
-// MongoDB - archiwum ocen i model odczytowy dla /api/v2/grades
-builder.Services.Configure<MongoSettings>(
-    builder.Configuration.GetSection(MongoSettings.SectionName));
-
-var mongoEnabled = builder.Configuration
-    .GetSection(MongoSettings.SectionName).GetValue<bool>("Enabled");
-
-if (mongoEnabled)
-{
-    builder.Services.AddSingleton<MongoGradeArchive>();
-    builder.Services.AddSingleton<IGradeArchive>(sp => sp.GetRequiredService<MongoGradeArchive>());
-    builder.Services.AddSingleton<IGradeNotificationChannel>(sp => sp.GetRequiredService<MongoGradeArchive>());
-}
-else
-{
-    builder.Services.AddSingleton<IGradeArchive, UnavailableGradeArchive>();
-}
-
-builder.Services.AddScoped<IGradeEventPublisher, CompositeGradeEventPublisher>();
-
-// Validation
-builder.Services.AddFluentValidationAutoValidation();
-builder.Services.AddValidatorsFromAssemblyContaining<StudentCreateDtoValidator>();
-
-// Exception handling
+// --- obsluga bledow ---
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ProblemDetailsExceptionHandler>();
 
-// AutoMapper
-builder.Services.AddAutoMapper(typeof(BackendLab01.Mapper.UniversityMappingProfile));
-
-// Web
+// --- warstwa webowa ---
+builder.Services.AddAutoMapper(typeof(Dziekanat.Mapper.UniversityMappingProfile));
 builder.Services.AddRazorPages();
 builder.Services.AddControllers();
 builder.Services.AddGrpc();
 builder.Services.AddEndpointsApiExplorer();
 
-// Swagger z JWT
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "Dziekanat API", Version = "v1" });
@@ -168,10 +69,10 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
-// Seed bazy
+// Dane startowe - idempotentne, uzupelniaja tylko to, czego brakuje.
 using (var scope = app.Services.CreateScope())
 {
-    var seeder = scope.ServiceProvider.GetRequiredService<UniversitySeeder>();
+    var seeder = scope.ServiceProvider.GetRequiredService<IDataSeeder>();
     await seeder.SeedAsync();
 }
 

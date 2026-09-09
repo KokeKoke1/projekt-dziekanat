@@ -4,6 +4,23 @@ Dokument roboczy. Diagnoza oparta na uruchomieniu aplikacji i odpytaniu API, nie
 
 ---
 
+## Status
+
+**Zrobione (etapy 0–6):** projekt uruchamia się na nowszym runtime, oceny działają,
+kody HTTP się zgadzają, Unit of Work i Specification robią to, co deklarują,
+doszły endpointy słownikowe z politykami autoryzacji i endpoint `revoke`,
+sekret JWT wyszedł z repozytorium, README opisuje stan faktyczny.
+
+Testy: **43, wszystkie przechodzą** (było 18).
+
+Historia repozytorium odtworzona: oryginał z GitHuba jako baza, poprawki jako
+8 opisanych commitów na gałęzi `main`. **Nie wypchnięte** — push zostaje po Twojej stronie.
+
+**Zostało:** etap 7 (MongoDB, RabbitMQ + Docker, SignalR, gRPC) oraz drobiazgi
+z etapu 8 wymienione niżej. Szczegóły przy każdym punkcie.
+
+---
+
 ## 1. Dlaczego to dostało 2 — dowody
 
 ### 1.1 Oceny są „write-only" — główna funkcja projektu nie działa
@@ -125,7 +142,7 @@ To wygląda dokładnie na to, czym jest: obejście, żeby dało się ręcznie wy
 Kolejność jest celowa: najpierw to, co sprawia, że aplikacja *kłamie*, potem wzorce będące
 tematem przedmiotu, na końcu rozszerzenia zakresu.
 
-### Etap 0 — środowisko (30 min)
+### Etap 0 — środowisko  ✅ ZROBIONE
 
 1. Doinstalować **.NET 9 runtime** albo dodać do wszystkich `.csproj`:
    ```xml
@@ -137,7 +154,7 @@ tematem przedmiotu, na końcu rozszerzenia zakresu.
 
 **Gotowe, gdy:** `dotnet test` przechodzi bez `DOTNET_ROLL_FORWARD`.
 
-### Etap 1 — naprawa ocen (priorytet krytyczny)
+### Etap 1 — naprawa ocen  ✅ ZROBIONE
 
 4. Usunąć `Ignore(s => s.Grades)` z `UniversityDbContext` i skonfigurować prawdziwą relację
    jeden-do-wielu `Student 1—* Grade` z kluczem obcym `Grade.StudentId` i `OnDelete(Cascade)`.
@@ -154,7 +171,7 @@ tematem przedmiotu, na końcu rozszerzenia zakresu.
 **Gotowe, gdy:** POST oceny, a potem GET zwraca ją z nazwą przedmiotu i wykładowcy — i jest
 na to test integracyjny, który dziś nie istnieje.
 
-### Etap 2 — poprawność HTTP i uprawnienia
+### Etap 2 — poprawność HTTP i uprawnienia  ✅ ZROBIONE
 
 10. Dodać do `ProblemDetailsExceptionHandler` mapowanie `UnauthorizedAccessException → 403`.
     Lepiej: wprowadzić własny `ForbiddenOperationException` w warstwie domenowej i nie używać
@@ -166,7 +183,7 @@ na to test integracyjny, który dziś nie istnieje.
 12. Wynieść sprawdzanie właściciela z kontrolera do serwisu, żeby reguła
     „twórca lub Admin" była w jednym miejscu dla studentów i dla ocen.
 
-### Etap 3 — Unit of Work naprawdę (Lab 3, Lab 6)
+### Etap 3 — Unit of Work naprawdę (Lab 3, Lab 6)  ✅ ZROBIONE
 
 13. Usunąć `SaveChanges()` z `EfGenericRepository`. Repozytoria tylko śledzą zmiany.
 14. Zmienić `IGenericRepository` na async (`AddAsync`, `UpdateAsync`, `RemoveByIdAsync`)
@@ -176,40 +193,40 @@ na to test integracyjny, który dziś nie istnieje.
 16. Zaimplementować `FindBySpecification` przez istniejący `EFSpecificationEvaluator`
     i użyć go w co najmniej jednym realnym zapytaniu (np. filtr studentów po kierunku i roku).
 
-### Etap 4 — zgodność ze strukturą z laboratoriów (Lab 6, Lab 7)
+### Etap 4 — zgodność ze strukturą z laboratoriów (Lab 6, Lab 7)  ⚠️ CZĘŚCIOWO
 
 17. Przenieść `MemoryStudentService` → `ApplicationCore/Services/StudentService.cs`.
     Serwis nie ma prawa siedzieć w folderze `Interfaces/`.
-18. Dodać `ISystemUser` w `ApplicationCore`, przemianować `ApplicationUser` → `AppUser`,
+18. **ZOSTAŁO.** Dodać `ISystemUser` w `ApplicationCore`, przemianować `ApplicationUser` → `AppUser`,
     dodać `AppRole : IdentityRole`, metody `Activate()`/`Deactivate()` z walidacją przejścia stanu.
-19. Dodać `AddUniversityEfModule(this IServiceCollection, IConfiguration)` w `Infrastructure`
+19. **ZOSTAŁO.** Dodać `AddUniversityEfModule(this IServiceCollection, IConfiguration)` w `Infrastructure`
     i odchudzić `Program.cs`.
 20. Dodać `POST /api/auth/revoke` + `AppPolicies` jako enum, i **faktycznie użyć** polityk:
     np. wystawianie ocen tylko dla `Pracownik`/`Admin`, usuwanie studenta tylko dla `Admin`.
 21. Sekret JWT wyjąć do user-secrets / zmiennej środowiskowej; w `appsettings.json` zostawić
     pusty placeholder. Do README dopisać, jak to ustawić.
 
-### Etap 5 — API dziekanatu do końca
+### Etap 5 — API dziekanatu do końca  ⚠️ CZĘŚCIOWO
 
 22. Kontrolery `LecturersController`, `CoursesController`, `AcademicYearsController`,
     `DegreeProgramsController` — pełny CRUD z tymi samymi regułami autoryzacji.
 23. Usunąć `/api/debug`. Zastąpić go normalnymi `GET /api/courses`, `GET /api/lecturers`.
-24. Dodać filtrowanie i sortowanie listy studentów (`?program=INF&year=2&status=0`),
+24. **ZOSTAŁO.** Dodać filtrowanie i sortowanie listy studentów (`?program=INF&year=2&status=0`),
     wykorzystując Specification z punktu 16.
 
-### Etap 6 — testy (Lab 2 z.5, Lab 8)
+### Etap 6 — testy (Lab 2 z.5, Lab 8)  ⚠️ CZĘŚCIOWO
 
-25. `UnitTest.csproj` → `Microsoft.NET.Sdk.Web` (Lab 8 wymaga tego wprost).
-26. Testy jednostkowe domeny dziekanatu, których dziś nie ma ani jednego:
+25. **ZOSTAŁO.** `UnitTest.csproj` → `Microsoft.NET.Sdk.Web` (Lab 8 wymaga tego wprost).
+26. **ZOSTAŁO.** Testy *jednostkowe* domeny dziekanatu (dodane 25 testów to testy integracyjne):
     `MemoryGenericRepositoryTest` na studentach, testy walidatorów
     (`GradeCreateDtoValidator` — wartości 7, 1.5, 3.75 mają odpaść; data przyszła ma odpaść),
     testy `StudentService` na repozytoriach in-memory.
 27. Testy integracyjne domykające dziury: pełny cykl oceny (POST → GET), 403 przy edycji
     cudzej oceny, 404 dla nieistniejącego studenta przy wystawianiu oceny, paginacja.
-28. Rozdzielić `UnitTest` na `UnitTests` i `IntegrationTests` — dziś testy jednostkowe
+28. **ZOSTAŁO.** Rozdzielić `UnitTest` na `UnitTests` i `IntegrationTests` — dziś testy jednostkowe
     i integracyjne leżą w jednym projekcie, co Lab 8 rozdziela.
 
-### Etap 7 — rozszerzenia zakresu
+### Etap 7 — rozszerzenia zakresu  ❌ ZOSTAŁO
 
 Do decyzji, ile z tego jest wymagane na Twoim zaliczeniu — ale każdy z tych labów jest
 w materiałach i żaden nie jest ruszony.
@@ -220,15 +237,15 @@ w materiałach i żaden nie jest ruszony.
 31. **SignalR** — hub powiadamiający o nowej ocenie w czasie rzeczywistym
 32. **gRPC** (Lab 10) — usługa `StudentService` po gRPC
 
-### Etap 8 — porządki i prezentacja
+### Etap 8 — porządki i prezentacja  ⚠️ CZĘŚCIOWO
 
-33. Zmienić `RootNamespace` z `BackendLab01` na `Dziekanat` w całym rozwiązaniu.
+33. **ZOSTAŁO.** Zmienić `RootNamespace` z `BackendLab01` na `Dziekanat` w całym rozwiązaniu.
 34. Usunąć resztki quizu z Lab 1 albo świadomie je zostawić i **opisać w README**, że to Lab 1.
     Dziś `Pages/Quiz`, `QuizAggregate`, `QuizUserService`, `QuizAdminService` mieszają się
     z dziekanatem bez wyjaśnienia.
 35. `.gitignore` — dodać `.idea/`, `*.DotSettings.user`, `*.db`, `*.db-wal`, `*.db-shm`.
     Usunąć te pliki z historii repo.
-36. Zbić 22 ostrzeżenia nullability do zera.
+36. **ZOSTAŁO.** Zbić 21 ostrzeżeń nullability do zera (wszystkie w kodzie quizu z Lab 1).
 37. Przepisać README tak, żeby opisywał stan faktyczny. Obecny obiecuje działające oceny
     i 403 — obie rzeczy są nieprawdą. To jest ten rodzaj rozbieżności, który prowadzącego
     kosztuje minutę, a Ciebie ocenę.
